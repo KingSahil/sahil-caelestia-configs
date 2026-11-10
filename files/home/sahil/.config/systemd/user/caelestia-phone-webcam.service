@@ -1,0 +1,13 @@
+[Unit]
+Description=Caelestia phone webcam on demand
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=/home/sahil/.local/share/caelestia-connect
+ExecStart=/home/sahil/.local/share/caelestia-connect/.venv/bin/python -m caelestia_connect.ui.webcam dd5bc950 /dev/video2
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

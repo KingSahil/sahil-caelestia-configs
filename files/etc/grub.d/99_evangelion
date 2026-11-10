@@ -1,0 +1,23 @@
+#!/bin/sh
+exec tail -n +3 "$0"
+# Evangelion exact-mode loader
+terminal_output console
+unset theme
+unset eva_defer_boot_terminal
+set gfxmode=2560x1600,2560x1440,auto
+load_video
+insmod gfxterm
+insmod gfxmenu
+insmod png
+loadfont "$prefix/fonts/unicode.pf2"
+loadfont "$prefix/themes/evangelion/fonts/ayanami-1440p-menu.pf2"
+loadfont "$prefix/themes/evangelion/fonts/ayanami-1440p-timer.pf2"
+loadfont "$prefix/themes/evangelion/fonts/terminal.pf2"
+loadfont "$prefix/themes/evangelion/fonts/menu-fit-28.pf2"
+if terminal_output gfxterm; then
+  set theme="$prefix/themes/evangelion/theme.txt"
+  export theme
+else
+  unset theme
+  terminal_output console
+fi

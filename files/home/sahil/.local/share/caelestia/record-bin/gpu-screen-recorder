@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+import os
+import sys
+args = sys.argv[1:]
+for i in range(len(args) - 1):
+    if args[i] == "-a" and args[i + 1] == "default_output":
+        args[i + 1] = "default_output|default_input"
+os.execv("/usr/bin/gpu-screen-recorder", ["gpu-screen-recorder", *args])

@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Rotate the phone camera even when the webcam service is unavailable."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+step = 90 if sys.argv[1:] == ['left'] else -90
+unit = 'caelestia-phone-webcam.service'
+signal = 'SIGUSR1' if step < 0 else 'SIGUSR2'
+if subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit]).returncode == 0:
+    if subprocess.run(['systemctl', '--user', 'kill', '--kill-whom=main', '--signal=' + signal, unit]).returncode == 0:
+        sys.exit(0)
+path = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config')) / 'caelestia-connect' / 'webcam-rotation.json'
+path.parent.mkdir(parents=True, exist_ok=True)
+try:
+    angle = json.loads(path.read_text()).get('angle', 0)
+    if angle not in (0, 90, 180, 270):
+        angle = 0
+except (OSError, ValueError, AttributeError):
+    angle = 0
+fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.webcam-rotation.')
+try:
+    with os.fdopen(fd, 'w') as out:
+        json.dump({'angle': (angle + step) % 360}, out)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)

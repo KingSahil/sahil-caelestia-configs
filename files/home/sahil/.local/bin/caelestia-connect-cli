@@ -1,0 +1,3 @@
+#!/bin/sh
+export PYTHONPATH="/home/sahil/.local/share/caelestia-connect${PYTHONPATH:+:$PYTHONPATH}"
+exec "/home/sahil/.local/share/caelestia-connect/.venv/bin/python3" -m caelestia_connect.cli "$@"

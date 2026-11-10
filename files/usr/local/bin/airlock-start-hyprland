@@ -1,0 +1,6 @@
+#!/bin/sh
+# Clear stale console text before Hyprland takes control of the greeter VT.
+if [ -t 1 ]; then
+    printf '\033[H\033[2J\033[3J'
+fi
+exec /usr/bin/systemd-cat --identifier=airlock-hyprland /usr/bin/start-hyprland "$@"

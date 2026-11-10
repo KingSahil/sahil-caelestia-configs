@@ -1,0 +1,4 @@
+[Icon Theme]
+Name=Bibata-Caelestia
+Comment=Bibata cursor themed dynamically with Caelestia
+Inherits="core"

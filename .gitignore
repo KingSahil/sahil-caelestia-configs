@@ -1,0 +1,9 @@
+*.log
+*.before-*
+*.lua.new
+__pycache__/
+.venv/
+privateKey.pem
+trusted_devices.json
+/files/home/sahil/.local/state/caelestia/notes.json
+/files/home/sahil/.local/state/caelestia/wallpaper/thumbnail.jpg

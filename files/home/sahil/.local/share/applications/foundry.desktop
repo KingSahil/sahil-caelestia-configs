@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Foundry
+GenericName=Package Manager
+Comment=Unified graphical and command-line package manager
+Exec=/home/sahil/.local/bin/foundry --gui %F
+Icon=astra-foundry
+Terminal=false
+Type=Application
+Categories=System;PackageManager;Utility;
+Keywords=package;install;flatpak;pacman;aur;appimage;store;market;
+StartupWMClass=foundry
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;application/x-appimage;

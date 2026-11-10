@@ -1,0 +1,30 @@
+{
+  "id": "caelestia-zen",
+  "name": "CaelestiaZen",
+  "description": "Live Caelestia theming for Zen Browser with an M3 Expressive interface and website tinting.",
+  "homepage": "https://github.com/dim-ghub/CaelestiaZen",
+  "author": "DiM",
+  "version": "2.0.0",
+  "tags": [
+    "Theme",
+    "Boost",
+    "Sync",
+    "Caelestia",
+    "Material"
+  ],
+  "style": {
+    "chrome": "chrome.css",
+    "content": ""
+  },
+  "scripts": {
+    "theme-sync.uc.js": {
+      "name": "CaelestiaZen",
+      "description": "Syncs Caelestia's scheme to the browser and website boosts.",
+      "include": [
+        "chrome://browser/content/browser.xhtml"
+      ]
+    }
+  },
+  "preferences": "preferences.json",
+  "createdAt": "2026-05-28"
+}

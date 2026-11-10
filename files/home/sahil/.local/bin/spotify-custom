@@ -1,0 +1,7 @@
+#!/bin/bash
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+flags=()
+if [[ -f "$config_dir/spotify-flags.conf" ]]; then
+    mapfile -t flags < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$config_dir/spotify-flags.conf")
+fi
+exec "$HOME/.local/share/spotify-custom/spotify" "${flags[@]}" "$@"

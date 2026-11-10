@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Restore desktop scaling
+Comment=Restore the original 1.0 scale and previous Spotify and ChatGPT settings
+Exec=/home/sahil/Documents/Codex/2026-11-03/when/outputs/restore-desktop-scaling.sh
+Icon=preferences-desktop-display
+Terminal=false
+Categories=Settings;

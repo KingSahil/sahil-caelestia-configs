@@ -1,0 +1,42 @@
+{
+  "toggles": {
+    "communication": {
+      "discord": {
+        "enable": false
+      },
+      "equibop": {
+        "enable": true,
+        "match": [
+          {
+            "class": "equibop"
+          },
+          {
+            "class": "Equibop"
+          }
+        ],
+        "command": [
+          "equibop"
+        ],
+        "move": true
+      }
+    },
+    "music": {
+      "spotify": {
+        "command": [
+          "/home/sahil/.local/bin/spotify-custom"
+        ],
+        "match": [
+          {
+            "class": "Spotify"
+          },
+          {
+            "class": "spotify"
+          }
+        ]
+      }
+    }
+  },
+  "theme": {
+    "postHook": "/home/sahil/.local/bin/bibata-caelestia-builder build --dest /home/sahil/.local/share/icons/Bibata-Caelestia"
+  }
+}
