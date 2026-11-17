@@ -138,10 +138,10 @@ class Overview(Gtk.ScrolledWindow):
             self.tiles.append(w.Tile(icon, text, cb))
 
     def _mirror_screen(self) -> None:
-        show_mirroring(self.app, self.page.window)
+        show_mirroring(self.app, self.page.window, self.device)
 
     def _phone_camera(self) -> None:
-        show_mirroring(self.app, self.page.window, camera=True)
+        show_mirroring(self.app, self.page.window, self.device, camera=True)
 
     def _extend_display(self) -> None:
         def done(result):

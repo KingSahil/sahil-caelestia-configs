@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+import json, os, time, threading, subprocess, tempfile
+from pathlib import Path
+import caelestia.utils.theme as theme
+
+state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'caelestia'
+preview = state / 'wallpaper/preview-scheme.json'
+current = state / 'scheme.json'
+apply_zed = theme.apply_zed
+# Keep the slower app updater from overwriting a newer Zed preview.
+theme.apply_zed = lambda colours, mode: None
+original_get_config = theme.get_config
+def preview_config():
+    config = original_get_config()
+    config['theme'] = dict(config.get('theme', {}))
+    config['theme'].pop('postHook', None)
+    return config
+theme.get_config = preview_config
+
+def read_scheme():
+    path = preview if preview.exists() else current
+    data = path.read_bytes()
+    return (str(path), data), json.loads(data)
+
+def update_discord(colours):
+    with tempfile.TemporaryDirectory() as directory:
+        (Path(directory) / '_colours.scss').write_text(theme.gen_scss(colours))
+        css = subprocess.check_output(['sass', '-I', directory, theme.templates_dir / 'discord.scss'], text=True)
+    for client in ('Equicord', 'Vencord', 'BetterDiscord', 'equibop', 'vesktop', 'legcord'):
+        path = theme.config_dir / client / 'themes/caelestia.theme.css'
+        if path.exists():
+            # Preserve the inode so Discord's watcher sees a change, not a removal.
+            with path.open('r+', encoding='utf-8') as file:
+                file.write(css)
+                file.truncate()
+
+def update_apps():
+    last = None
+    while True:
+        try:
+            key, scheme = read_scheme()
+            if key != last:
+                theme.apply_colours(scheme['colours'], scheme['mode'])
+                last = key
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            print(f'Caelestia app preview: {exc}', flush=True)
+        time.sleep(0.25)
+
+def update_discord_selected():
+    last = None
+    while True:
+        try:
+            data = current.read_bytes()
+            if data != last:
+                scheme = json.loads(data)
+                update_discord(scheme['colours'])
+                env = {**os.environ, 'SCHEME_COLOURS': json.dumps(scheme['colours']), 'SCHEME_MODE': scheme['mode']}
+                subprocess.run([str(Path.home() / '.local/bin/bibata-caelestia-builder'), 'build', '--dest', str(Path.home() / '.local/share/icons/Bibata-Caelestia')], env=env, check=True)
+                last = data
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            print(f'Caelestia Discord theme: {exc}', flush=True)
+        time.sleep(0.25)
+
+threading.Thread(target=update_apps, daemon=True).start()
+threading.Thread(target=update_discord_selected, daemon=True).start()
+last = None
+while True:
+    try:
+        key, scheme = read_scheme()
+        if key != last:
+            apply_zed(scheme['colours'], scheme['mode'])
+            last = key
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        print(f'Caelestia Zed preview: {exc}', flush=True)
+    time.sleep(0.05)

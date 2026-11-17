@@ -37,6 +37,8 @@
     }
   },
   "theme": {
-    "postHook": "/home/sahil/.local/bin/bibata-caelestia-builder build --dest /home/sahil/.local/share/icons/Bibata-Caelestia"
+    "postHook": "/home/sahil/.local/bin/bibata-caelestia-builder build --dest /home/sahil/.local/share/icons/Bibata-Caelestia",
+    "enableZed": true,
+    "enableDiscord": false
   }
 }

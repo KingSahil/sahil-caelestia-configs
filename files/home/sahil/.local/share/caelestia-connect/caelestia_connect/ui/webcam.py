@@ -8,11 +8,13 @@ import json
 import select
 import signal
 import struct
+import subprocess
+import sys
 from contextlib import suppress
 from pathlib import Path
 
 from ..config import CONFIG_DIR, RUNTIME_DIR, read_json, write_json_atomic
-from .mirroring import _camera_rotation
+from .mirroring import _camera_rotation, adb_transport
 
 # Linux x86-64 V4L2 ABI and v4l2loopback's client usage event.
 SUBSCRIBE_EVENT = 0x4020565A
@@ -25,28 +27,17 @@ if rotation_offset not in (0, 90, 180, 270):
     rotation_offset = 0
 
 
-async def phone_transport(serial: str) -> str:
-    async def adb(*args: str) -> str:
-        process = await asyncio.create_subprocess_exec("adb", *args, stdout=asyncio.subprocess.PIPE)
-        output, _ = await process.communicate()
-        return output.decode(errors="replace")
-
-    devices = await adb("devices")
-    if f"{serial}\tdevice" in devices.splitlines():
-        return serial
-    # Wireless mDNS advertisements may disappear even while ADB stays connected.
-    for line in devices.splitlines():
-        endpoint, separator, status = line.partition("\t")
-        if (separator and status.strip() == "device" and endpoint != serial
-                and (await adb("-s", endpoint, "shell", "getprop", "ro.serialno")).strip() == serial):
-            return endpoint
-    for line in (await adb("mdns", "services")).splitlines():
-        if line.startswith(f"adb-{serial}-") and "_adb-tls-connect._tcp" in line:
-            endpoint = line.split()[-1]
-            await adb("connect", endpoint)
-            if (await adb("-s", endpoint, "shell", "getprop", "ro.serialno")).strip() == serial:
-                return endpoint
-    raise RuntimeError("Phone is unavailable over USB or wireless ADB")
+def selected_transport(device_id: str) -> str | None:
+    state = subprocess.run(
+        [sys.executable, "-m", "caelestia_connect.cli", "state"],
+        capture_output=True, text=True, check=True, timeout=5,
+    )
+    selected = next(
+        (phone for phone in json.loads(state.stdout)["devices"]
+         if phone["id"] == device_id and phone["paired"] and phone["reachable"]),
+        None,
+    )
+    return adb_transport("adb", selected.get("address", "")) if selected else None
 
 
 async def stop(process: asyncio.subprocess.Process) -> None:
@@ -90,9 +81,11 @@ def camera_input() -> str | None:
     return None
 
 
-async def capture(serial: str, device: str) -> None:
+async def capture(device_id: str, device: str) -> None:
     facing = selected_camera()
-    transport = await phone_transport(serial)
+    transport = await asyncio.to_thread(selected_transport, device_id)
+    if not transport:
+        raise RuntimeError("Selected phone is unavailable over ADB")
     angle = await asyncio.to_thread(_camera_rotation, "adb", transport, facing)
     angle = 180 if 90 <= angle < 270 else 0
     # One virtual camera is enough; do not expose an internal second camera to Meet.
@@ -102,7 +95,7 @@ async def capture(serial: str, device: str) -> None:
         phone = await asyncio.create_subprocess_exec(
             "scrcpy", "--serial", transport, "--video-source=camera", f"--camera-facing={facing}",
             "--camera-size=1280x720", "--no-audio", f"--capture-orientation={angle}",
-            f"--angle={offset}", f"--v4l2-sink={device}", "--no-window",
+            f"--angle={(offset - 90) % 360}", f"--v4l2-sink={device}", "--no-window",
         )
         try:
             while phone.returncode is None:
@@ -207,7 +200,7 @@ async def publish_camera(device: str) -> None:
         await asyncio.sleep(10)
 
 
-async def serve(serial: str, device: str) -> None:
+async def serve(device: str) -> None:
     with open(device, "rb", buffering=0) as events:
         fcntl.ioctl(events, SUBSCRIBE_EVENT, struct.pack("=8I", CLIENT_USAGE, 0, 1, 0, 0, 0, 0, 0))
         poll = select.poll()
@@ -240,14 +233,17 @@ async def serve(serial: str, device: str) -> None:
                         print(f"Webcam producer stopped: {error!r}", flush=True)
                     retry = now + 3 if producer.exception() else 0
                     producer = None
-                desired = "camera" if active and not preview_active() else "idle"
+                selection = read_json(CONFIG_DIR / "camera-sidebar.json", {})
+                device_id = selection.get("id", "") if isinstance(selection, dict) else ""
+                use_camera = bool(device_id and active and not preview_active())
+                desired = f"camera:{device_id}" if use_camera else "idle"
                 if producer and producer.get_name() != desired:
                     producer.cancel()
                     await asyncio.gather(producer, return_exceptions=True)
                     producer = None
                     retry = 0
                 if producer is None and now >= retry:
-                    operation = capture(serial, device) if desired == "camera" else idle_frames(device)
+                    operation = capture(device_id, device) if use_camera else idle_frames(device)
                     producer = asyncio.create_task(operation, name=desired)
                 await asyncio.sleep(0.1)
         finally:
@@ -273,6 +269,7 @@ if __name__ == "__main__":
         loop = asyncio.get_running_loop()
         loop.add_signal_handler(signal.SIGUSR1, rotate, -90)
         loop.add_signal_handler(signal.SIGUSR2, rotate, 90)
-        await serve(sys.argv[1], sys.argv[2])
+        # The existing service still passes a legacy serial before the video device.
+        await serve(sys.argv[-1])
 
     asyncio.run(main())

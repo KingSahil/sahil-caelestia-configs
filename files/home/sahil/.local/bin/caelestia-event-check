@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import re
+import subprocess
+
+state = Path(os.environ["XDG_RUNTIME_DIR"]) / "caelestia-event-check"
+processes = subprocess.run(
+    ["pgrep", "-u", str(os.getuid()), "-f", r"^qs -c caelestia( |$)"],
+    capture_output=True, text=True, check=False,
+)
+pids = processes.stdout.split()
+if len(pids) != 1:
+    state.unlink(missing_ok=True)
+    raise SystemExit(0)
+pid = pids[0]
+rows = [line.split(maxsplit=8) for line in subprocess.check_output(
+    ["ss", "-Hxapn"], text=True, timeout=4,
+).splitlines()]
+listeners = {row[4] for row in rows if row[1] == "LISTEN" and row[4].endswith("/.socket2.sock")}
+peers = {row[7] for row in rows if row[1] == "ESTAB" and row[4] in listeners}
+owners = re.compile(r"\bpid=" + pid + r",")
+connected = any(
+    len(row) == 9 and row[1] == "ESTAB" and row[5] in peers and owners.search(row[8])
+    for row in rows
+)
+if not listeners or connected:
+    state.unlink(missing_ok=True)
+    raise SystemExit(0)
+if not state.exists() or state.read_text() != pid:
+    state.write_text(pid)
+    raise SystemExit(0)
+
+# Reuse the running shell's session variables even if systemd lacks them.
+env = os.environ.copy()
+for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+    key, sep, value = item.partition(b"=")
+    if sep and key in {b"WAYLAND_DISPLAY", b"HYPRLAND_INSTANCE_SIGNATURE", b"DISPLAY", b"DBUS_SESSION_BUS_ADDRESS"}:
+        env[os.fsdecode(key)] = os.fsdecode(value)
+if "--dry-run" in __import__("sys").argv:
+    print("Would restart Caelestia")
+    raise SystemExit(0)
+print(f"Restarting Caelestia after two checks without a Hyprland event connection (PID {pid})", flush=True)
+subprocess.run(["caelestia", "shell", "--restart", "--daemon"], env=env, timeout=12, check=True)
+state.unlink(missing_ok=True)

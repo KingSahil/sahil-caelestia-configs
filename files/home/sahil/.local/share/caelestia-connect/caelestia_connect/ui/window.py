@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from gi.repository import Adw, Gdk, Gio, Gtk
 
+from ..config import CONFIG_DIR, read_json, write_json_atomic
 from ..i18n import _
 from . import widgets as w
 from .device_page import DevicePage
@@ -237,7 +238,11 @@ class MainWindow(Adw.ApplicationWindow):
             for d in devices:
                 self.rows[d["id"]].update(d)
         if self.selected is None and devices:
-            target = next((d for d in devices if d["paired"] and d["reachable"]), devices[0])
+            saved = read_json(CONFIG_DIR / "camera-sidebar.json", {})
+            selected_id = saved.get("id") if isinstance(saved, dict) else None
+            target = next((d for d in devices if d["id"] == selected_id), None)
+            if target is None:
+                target = next((d for d in devices if d["paired"] and d["reachable"]), devices[0])
             self.list.select_row(self.rows[target["id"]])
         dev = next((d for d in devices if d["id"] == self.selected), None)
         if dev is None:
@@ -251,6 +256,11 @@ class MainWindow(Adw.ApplicationWindow):
             return
         changed = self.selected != row.device_id
         self.selected = row.device_id
+        if changed:
+            try:
+                write_json_atomic(CONFIG_DIR / "camera-sidebar.json", {"id": self.selected})
+            except OSError:
+                self.app.toast(_("Could not save the phone camera selection."))
         dev = self.app.device(row.device_id)
         if dev:
             if changed:

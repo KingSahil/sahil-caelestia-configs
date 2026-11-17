@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import os
 import re
 import shutil
@@ -97,7 +98,36 @@ def _rotation_offset() -> int:
     return value if value in (0, 90, 180, 270) else 0
 
 
-def show_mirroring(app, window, camera: bool = False) -> None:
+def adb_transport(adb: str, address: str) -> str | None:
+    """Match ADB to the selected phone's live KDE Connect LAN address."""
+    try:
+        target = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+
+    for serial, status in _adb_devices(adb):
+        if status != "device":
+            continue
+        host, separator, port = serial.rpartition(":")
+        if separator and port.isdecimal() and host.strip("[]") == str(target):
+            return serial
+        try:
+            result = subprocess.run(
+                [adb, "-s", serial, "shell", "ip", "-o", "addr", "show"],
+                capture_output=True, text=True, check=True, timeout=4,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for cidr in re.findall(r"\binet6?\s+(\S+)", result.stdout):
+            try:
+                if ipaddress.ip_interface(cidr).ip == target:
+                    return serial
+            except ValueError:
+                continue
+    return None
+
+
+def show_mirroring(app, window, device: dict, camera: bool = False) -> None:
     adb = shutil.which("adb")
     scrcpy = shutil.which("scrcpy")
     dialog = Adw.AlertDialog(heading=_("Phone camera") if camera else _("Mirror screen"))
@@ -121,34 +151,28 @@ def show_mirroring(app, window, camera: bool = False) -> None:
 
     async def discover() -> None:
         try:
-            devices = await asyncio.to_thread(_adb_devices, adb)
+            serial = await asyncio.to_thread(adb_transport, adb, device.get("address", ""))
         except (OSError, subprocess.SubprocessError):
-            if not closed:
-                dialog.set_body(_("Could not list Android devices. Check that adb is working and try again."))
-            return
+            serial = None
         if closed:
             return
-
-        serials = [serial for serial, status in devices if status == "device"]
-        if not serials:
-            if any(status == "unauthorized" for _, status in devices):
-                dialog.set_body(_("Unlock your phone and allow USB debugging, then reopen Mirror screen."))
-            else:
-                dialog.set_body(
-                    _(
-                        "No authorized Android device found. Connect with USB debugging or Android Wireless debugging, "
-                        "then reopen Mirror screen."
-                    )
-                )
+        if not serial:
+            dialog.set_body(
+                _("Keep {name} on the same Wi-Fi as this PC. Connect it with a USB data cable, "
+                  "enable USB debugging in Developer options, and tap Allow on the phone. "
+                  "Then select Try again. Already paired for Wireless debugging? "
+                  "Turn it on and select Try again.").format(name=device["name"])
+            )
+            dialog.add_response("retry", _("Try again"))
+            def retry(_dialog, response):
+                if response == "retry":
+                    selected = app.device(device["id"]) or device
+                    show_mirroring(app, window, selected, camera=camera)
+            dialog.connect("response", retry)
             return
 
-        dialog.set_body(
-            _("Choose a phone and camera. Close the camera window to stop streaming.")
-            if camera else _("Choose the Android device to view and control in a separate window.")
-        )
-        picker = Adw.ComboRow(title=_("Android device"), model=Gtk.StringList.new(serials))
+        dialog.set_body(device["name"])
         group = Adw.PreferencesGroup()
-        group.add(picker)
         if camera:
             facing = Adw.ComboRow(title=_("Camera"), model=Gtk.StringList.new([_("Front"), _("Back")]))
             preferences = read_json(CONFIG_DIR / "camera-preview.json", {})
@@ -163,7 +187,8 @@ def show_mirroring(app, window, camera: bool = False) -> None:
 
             facing.connect("notify::selected", remember_facing)
             group.add(facing)
-        dialog.set_extra_child(group)
+        if camera:
+            dialog.set_extra_child(group)
         dialog.add_response("start", _("Start camera") if camera else _("Start mirroring"))
         dialog.set_response_appearance("start", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("start")
@@ -262,7 +287,6 @@ def show_mirroring(app, window, camera: bool = False) -> None:
         def start(_dialog, response) -> None:
             if response != "start":
                 return
-            serial = picker.get_selected_item().get_string()
             lens = ("front" if facing.get_selected() == 0 else "back") if camera else None
             app.spawn(launch(serial, lens))
 

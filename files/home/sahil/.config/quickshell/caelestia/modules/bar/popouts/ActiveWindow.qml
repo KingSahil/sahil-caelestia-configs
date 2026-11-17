@@ -89,7 +89,7 @@ Item {
             ScreencopyView {
                 id: preview
 
-                captureSource: Hypr.activeToplevel?.wayland ?? null // qmllint disable unresolved-type
+                captureSource: Hypr.activeToplevel?.lastIpcObject?.class === "org.dosbox_staging.dosbox_staging" ? null : (Hypr.activeToplevel?.wayland ?? null) // qmllint disable unresolved-type
                 live: visible
 
                 constraintSize.width: Tokens.sizes.bar.windowPreviewSize

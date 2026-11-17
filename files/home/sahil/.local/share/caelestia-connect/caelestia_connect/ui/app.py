@@ -74,6 +74,15 @@ class ConnectApp(Adw.Application):
             self.add_action(act)
             if accel:
                 self.set_accels_for_action(f"app.{name}", [accel])
+        for name, amount, accels in (
+            ("zoom-in", 10, ["<Primary>plus", "<Primary>equal", "<Primary>KP_Add"]),
+            ("zoom-out", -10, ["<Primary>minus", "<Primary>KP_Subtract"]),
+            ("zoom-reset", None, ["<Primary>0", "<Primary>KP_0"]),
+        ):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda _action, _parameter, step=amount: self.theme.change_zoom(step))
+            self.add_action(action)
+            self.set_accels_for_action(f"app.{name}", accels)
         self.spawn(self._connect_loop())
 
     def do_command_line(self, cmdline: Gio.ApplicationCommandLine) -> int:

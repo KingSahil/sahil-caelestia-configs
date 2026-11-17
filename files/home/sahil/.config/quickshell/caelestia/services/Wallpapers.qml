@@ -20,6 +20,7 @@ Searcher {
     property string previewPath
     property string actualCurrent
     property bool previewColourLock
+    readonly property string previewSchemePath: `${Paths.state}/wallpaper/preview-scheme.json`
     property bool pendingPreviewClear
 
     function getCategoryFor(w: FileSystemEntry): string {
@@ -42,12 +43,15 @@ Searcher {
         previewPath = path;
         showPreview = true;
 
-        if (Colours.scheme === "dynamic")
+        if (Colours.scheme === "dynamic" && !getPreviewColoursProc.running) {
+            getPreviewColoursProc.requestedPath = path;
             getPreviewColoursProc.running = true;
+        }
     }
 
     function stopPreview(): void {
         showPreview = false;
+        Quickshell.execDetached(["rm", "-f", previewSchemePath]);
         if (previewColourLock)
             pendingPreviewClear = true;
         else
@@ -114,11 +118,26 @@ Searcher {
     Process {
         id: getPreviewColoursProc
 
-        command: ["caelestia", "wallpaper", "-p", root.previewPath, ...root.smartArg]
+        property string requestedPath
+        command: ["caelestia", "wallpaper", "-p", requestedPath, ...root.smartArg]
+        onExited: {
+            if (root.showPreview && requestedPath !== root.previewPath) {
+                requestedPath = root.previewPath;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                Colours.load(text, true);
-                Colours.showPreview = true;
+                if (!root.showPreview || getPreviewColoursProc.requestedPath !== root.previewPath)
+                    return;
+                try {
+                    JSON.parse(text);
+                    Colours.load(text, true);
+                    Colours.showPreview = true;
+                    Quickshell.execDetached(["python3", "-c", "import os,sys,tempfile; p=sys.argv[1]; f=tempfile.NamedTemporaryFile(mode='w',dir=os.path.dirname(p),delete=False); f.write(sys.argv[2]); f.close(); os.replace(f.name,p)", root.previewSchemePath, text]);
+                } catch (e) {
+                    console.warn("Could not load wallpaper preview colours:", e);
+                }
             }
         }
     }

@@ -119,6 +119,55 @@ hl.bind("SUPER + ALT + M", hl.dsp.workspace.toggle_special("minimized"))
 hl.bind("CTRL + ALT + Left", hl.dsp.exec_cmd("/home/sahil/.local/bin/caelestia-camera-rotate left"))
 hl.bind("CTRL + ALT + Right", hl.dsp.exec_cmd("/home/sahil/.local/bin/caelestia-camera-rotate right"))
 
--- Toggle between the two most recently focused workspaces.
+-- Keep a shared history for normal and special workspaces.
+local current_workspace
+local previous_workspace
+local switching_workspace = false
+
+local function remember_workspace(name)
+    if not switching_workspace and name and name ~= "" and name ~= current_workspace then
+        previous_workspace = current_workspace
+        current_workspace = name
+    end
+end
+
+local function active_workspace_name()
+    local workspace = hl.get_active_special_workspace() or hl.get_active_workspace()
+    return workspace and workspace.name
+end
+
+remember_workspace(active_workspace_name())
+hl.on("workspace.active", function(workspace)
+    if workspace and workspace.name then
+        remember_workspace(workspace.name)
+    end
+end)
+hl.on("workspace.special_active", function(workspace)
+    if workspace and workspace.name then
+        remember_workspace(workspace.name)
+    else
+        local normal = hl.get_active_workspace()
+        remember_workspace(normal and normal.name)
+    end
+end)
+
 hl.config({ binds = { allow_workspace_cycles = true } })
-hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "previous" }), { description = "Toggle previous workspace" })
+hl.bind("ALT + TAB", function()
+    local target = previous_workspace
+    if not target then
+        hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
+        return
+    end
+    local origin = active_workspace_name()
+    switching_workspace = true
+    local special = hl.get_active_special_workspace()
+    if special and not target:match("^special:") then
+        hl.dispatch(hl.dsp.workspace.toggle_special((special.name:gsub("^special:", ""))))
+    end
+    hl.dispatch(hl.dsp.focus({ workspace = target }))
+    switching_workspace = false
+    current_workspace = active_workspace_name()
+    if current_workspace == target then
+        previous_workspace = origin
+    end
+end, { description = "Toggle previous workspace" })

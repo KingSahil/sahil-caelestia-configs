@@ -1,0 +1,7 @@
+[Unit]
+Description=Recover Caelestia after losing Hyprland events
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/caelestia-event-check
+TimeoutStartSec=20s

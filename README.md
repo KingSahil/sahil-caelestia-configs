@@ -1,11 +1,11 @@
 # Sahil Caelestia Configs
 
-Snapshot from 10 November 2026. Files under `files/` mirror their
+Snapshot updated 17 November 2026. Files under `files/` mirror their
 original paths. See [RESTORE.md](RESTORE.md) before copying settings back.
 The package lists record the installed versions.
 
 The Hyprland overrides in `files/home/sahil/.config/caelestia/hypr-user.lua`
-use Alt + Tab to toggle between the two most recently focused workspaces.
+use Alt + Tab to toggle between the two most recently focused normal or special workspaces.
 Windows + Tab cycles windows, and Windows + Shift + Tab cycles in reverse.
 The snapshot also includes the Caelestia Connect phone mirroring and control
 code and the current Quickshell configuration.

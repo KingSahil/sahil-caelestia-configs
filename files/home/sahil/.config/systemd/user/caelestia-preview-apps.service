@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply Caelestia wallpaper preview colours to apps
+
+[Service]
+ExecStart=%h/.local/bin/caelestia-preview-apps
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

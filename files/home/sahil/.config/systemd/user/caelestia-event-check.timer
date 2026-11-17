@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Caelestia's Hyprland event connection
+
+[Timer]
+OnStartupSec=20s
+OnUnitActiveSec=15s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

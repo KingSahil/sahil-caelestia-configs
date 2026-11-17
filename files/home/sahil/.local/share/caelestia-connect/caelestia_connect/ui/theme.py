@@ -13,6 +13,8 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, Gtk
 
+from ..config import CONFIG_DIR, read_json, write_json_atomic
+
 log = logging.getLogger(__name__)
 
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "caelestia"
@@ -79,6 +81,9 @@ def _translucent_backgrounds(css: str) -> str:
 
 class Theme:
     def __init__(self) -> None:
+        settings = read_json(CONFIG_DIR / "ui-zoom.json", {})
+        value = settings.get("percent", 100) if isinstance(settings, dict) else 100
+        self.zoom = max(70, min(150, value)) if type(value) is int else 100
         self.provider = Gtk.CssProvider()
         self.colours = dict(FALLBACK)
         self.mode = "dark"
@@ -121,6 +126,14 @@ class Theme:
         ):
             self.reload()
 
+    def change_zoom(self, amount: int | None) -> None:
+        self.zoom = 100 if amount is None else max(70, min(150, self.zoom + amount))
+        try:
+            write_json_atomic(CONFIG_DIR / "ui-zoom.json", {"percent": self.zoom})
+        except OSError as error:
+            log.warning("Could not save UI zoom: %s", error)
+        self.reload()
+
     def reload(self) -> None:
         colours = dict(FALLBACK)
         try:
@@ -131,6 +144,9 @@ class Theme:
             pass
         self.colours = colours
         css = _translucent_backgrounds(CSS_TEMPLATE) % {**colours, "sans": SANS, "icon": ICON_FONT}
+        css = re.sub(r"(?<![\w.])(-?\d+(?:\.\d+)?)px\b",
+                     lambda match: f"{float(match[1]) * self.zoom / 100:g}px", css)
+        css += f"\nwindow.caelestia {{ font-size: {self.zoom}%; }}\n"
         self.provider.load_from_string(css)
         Adw.StyleManager.get_default().set_color_scheme(
             Adw.ColorScheme.FORCE_LIGHT if self.mode == "light" else Adw.ColorScheme.FORCE_DARK
