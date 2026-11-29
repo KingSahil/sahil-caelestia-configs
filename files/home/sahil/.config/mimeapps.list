@@ -72,6 +72,7 @@ text/csv=onlyoffice-desktopeditors.desktop
 text/markdown=onlyoffice-desktopeditors.desktop
 text/plain=onlyoffice-desktopeditors.desktop
 text/tab-separated-values=onlyoffice-desktopeditors.desktop
+x-scheme-handler/typeless=typeless.desktop
 
 [Added Associations]
 x-scheme-handler/http=zen.desktop;

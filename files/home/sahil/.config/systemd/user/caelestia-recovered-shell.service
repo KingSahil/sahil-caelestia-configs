@@ -1,0 +1,10 @@
+[Unit]
+Description=Caelestia shell after automatic recovery
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/qs -c caelestia -n
+Restart=on-failure
+RestartSec=3s

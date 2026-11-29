@@ -2,6 +2,8 @@ local scheme = require("scheme.current")
 
 return {
     -- Default Applications
+    terminal                    = "zinc",
+    kbTerminal                  = "SUPER + T",
     browser                     = "zen-browser",
     editor                      = "zeditor",
     fileExplorer                = "$HOME/.local/bin/atlas",

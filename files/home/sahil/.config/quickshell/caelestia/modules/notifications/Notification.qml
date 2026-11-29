@@ -475,8 +475,19 @@ StyledRect {
                     onClicked: root.modelData.close()
                 }
 
+                TextButton {
+                    visible: root.modelData.appName.toLowerCase() === "whatsapp"
+                    isRound: true
+                    shapeMorph: true
+                    fillWidth: true
+                    inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
+                    inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+                    text: "Show"
+                    onClicked: Quickshell.execDetached(["bash", "-c", "if hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == \"special:zapfast\")' >/dev/null; then hyprctl dispatch focuswindow class:^zapfast$; else hyprctl dispatch togglespecialworkspace zapfast; fi"])
+                }
+
                 Repeater {
-                    model: root.modelData.actions
+                    model: root.modelData.appName.toLowerCase() === "whatsapp" ? [] : root.modelData.actions
 
                     TextButton {
                         required property var modelData

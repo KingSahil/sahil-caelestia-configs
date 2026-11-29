@@ -65,7 +65,12 @@
         }
     },
     "general": {
-        "showOverFullscreen": true
+        "showOverFullscreen": true,
+        "apps": {
+            "terminal": [
+                "zinc"
+            ]
+        }
     },
     "launcher": {
         "actions": [

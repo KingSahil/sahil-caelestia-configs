@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+source_dir="${HOME}/.local/share/caelestia/plugins/dynamic-cursors-src"
+plugin="${source_dir}/out/dynamic-cursors.so"
+abi_file="${source_dir}/.hyprland-abi"
+pending_file="${HOME}/.config/caelestia/dynamic-cursors-load-pending"
+log_file="${HOME}/.config/caelestia/dynamic-cursors-test.log"
+
+mkdir -p "$(dirname "$log_file")"
+exec >"$log_file" 2>&1
+
+notify_error() {
+    local msg="$1"
+    echo "ERROR: $msg"
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u normal "Hypr Dynamic Cursors" "$msg" || true
+    fi
+}
+
+is_loaded() {
+    hyprctl plugin list 2>/dev/null | grep -q "Plugin dynamic-cursors"
+}
+
+rebuild_plugin() {
+    echo "Rebuilding dynamic-cursors for ABI ${current_abi}..."
+    rm -f "$abi_file"
+    if make -C "$source_dir" clean && make -C "$source_dir" -j"$(nproc)"; then
+        printf '%s\n' "$current_abi" > "$abi_file"
+        return 0
+    fi
+
+    # Fallback if a major Hyprland update broke compilation against the current checkout.
+    if command -v git >/dev/null 2>&1 && [[ -d "${source_dir}/.git" ]]; then
+        echo "Initial build failed; checking upstream updates..."
+        if timeout 15 git -C "$source_dir" pull --ff-only; then
+            if make -C "$source_dir" clean && make -C "$source_dir" -j"$(nproc)"; then
+                printf '%s\n' "$current_abi" > "$abi_file"
+                return 0
+            fi
+        fi
+    fi
+
+    return 1
+}
+
+if is_loaded; then
+    echo "Dynamic Cursors already loaded."
+    rm -f "$pending_file"
+    exit 0
+fi
+
+current_abi="$(hyprctl -j version 2>/dev/null | jq -r '.abiHash // empty')"
+if [[ -z "$current_abi" ]]; then
+    echo "Skipped Dynamic Cursors: Hyprland ABI unavailable."
+    exit 1
+fi
+
+saved_abi="$(tr -d '[:space:]' < "$abi_file" 2>/dev/null || true)"
+
+if [[ "$current_abi" != "$saved_abi" || ! -r "$plugin" ]]; then
+    # A new ABI or fresh build supersedes any pending crash marker from an older ABI.
+    rm -f "$pending_file"
+    if ! rebuild_plugin; then
+        notify_error "Failed to build dynamic-cursors for Hyprland ABI ${current_abi}. See ${log_file}."
+        exit 1
+    fi
+fi
+
+if [[ -e "$pending_file" ]]; then
+    pending_abi="$(tr -d '[:space:]' < "$pending_file" 2>/dev/null || true)"
+    if [[ "$pending_abi" == "$current_abi" ]]; then
+        echo "Skipped Dynamic Cursors: a previous load for ABI ${current_abi} did not finish."
+        exit 0
+    fi
+    rm -f "$pending_file"
+fi
+
+if [[ ! -r "$plugin" ]]; then
+    echo "Skipped Dynamic Cursors: plugin binary missing at ${plugin}."
+    exit 1
+fi
+
+printf '%s\n' "$current_abi" > "$pending_file" || exit 1
+
+load_out="$(hyprctl plugin load "$plugin" 2>&1)" || true
+echo "$load_out"
+
+# Safety net: if the .so was stale despite matching .hyprland-abi, clean-rebuild once and retry.
+if ! is_loaded && grep -qi "version mismatch" <<<"$load_out"; then
+    echo "Detected version mismatch on load; forcing clean rebuild..."
+    if rebuild_plugin; then
+        load_out="$(hyprctl plugin load "$plugin" 2>&1)" || true
+        echo "$load_out"
+    fi
+fi
+
+if is_loaded; then
+    hyprctl reload || true
+    sleep 1
+    if hyprctl version >/dev/null 2>&1; then
+        rm -f "$pending_file"
+    fi
+    echo "Dynamic Cursors loaded successfully."
+    exit 0
+fi
+
+# Compositor is still responsive, so loading did not crash Hyprland; avoid permanent lockout.
+if hyprctl version >/dev/null 2>&1; then
+    rm -f "$pending_file"
+fi
+notify_error "Failed to load dynamic-cursors. See ${log_file}."
+exit 1

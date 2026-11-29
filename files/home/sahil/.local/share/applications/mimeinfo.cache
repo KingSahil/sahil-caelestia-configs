@@ -1,6 +1,14 @@
 [MIME Cache]
+application/vnd.anthropic.mcpb=com.anthropic.Claude.desktop;
+application/vnd.anthropic.skill=com.anthropic.Claude.desktop;
 application/vnd.appimage=foundry.desktop;
 application/x-appimage=foundry.desktop;
 application/x-iso9660-appimage=foundry.desktop;
 inode/directory=atlas.desktop;
+x-scheme-handler/claude=com.anthropic.Claude.desktop;
+x-scheme-handler/geo=nectarlink.desktop;
+x-scheme-handler/mms=nectarlink.desktop;
+x-scheme-handler/nectarlink=nectarlink.desktop;
+x-scheme-handler/sms=nectarlink.desktop;
 x-scheme-handler/spotify=spotify.desktop;
+x-scheme-handler/tel=nectarlink.desktop;

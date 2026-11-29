@@ -1,4 +1,4 @@
-Caelestia / Hyprland desktop backup — updated 17 November 2026 (IST)
+Caelestia / Hyprland desktop backup — updated 29 November 2026 (IST)
 
 files/ mirrors the original filesystem paths. Extract to a temporary directory,
 inspect, and restore only the needed files. Use administrator privileges for
@@ -22,6 +22,7 @@ Home desktop configuration
 /home/sahil/.config/uwsm
 /home/sahil/.config/systemd/user
 /home/sahil/.config/astra-atlas
+/home/sahil/.config/wayscriber
 /home/sahil/.config/mimeapps.list
 /home/sahil/.config/autostart
 /home/sahil/.config/gtk-3.0/settings.ini
@@ -33,6 +34,7 @@ Home desktop configuration
 /home/sahil/.local/bin
 /home/sahil/.local/share/applications
 /home/sahil/.local/share/caelestia
+/home/sahil/.local/share/caelestia-rebuild
 /home/sahil/.local/share/stowaway
 /home/sahil/.local/share/caelestia-notes/repo
 /home/sahil/.local/share/astra-foundry
@@ -60,6 +62,7 @@ System configuration and themes
 /etc/pam.d/greetd
 /etc/modules-load.d/caelestia-connect.conf
 /etc/udev/rules.d/60-uinput.rules
+/etc/udev/rules.d/90-touchpad-wakeup.rules
 /etc/sddm.conf
 /usr/share/sddm/themes/silent
 /usr/local/bin/airlock-start-hyprland

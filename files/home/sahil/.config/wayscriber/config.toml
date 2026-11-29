@@ -1,0 +1,53 @@
+# Wayscriber configuration: zero-UI PowerToys-style screen draw with Gaomon tablet pressure support.
+
+[ui]
+reduced_motion = "on"
+show_status_bar = false
+show_toolbar_hint = false
+show_floating_badge = false
+show_floating_badge_always = false
+show_frozen_badge = false
+show_capabilities_warning = false
+show_onboarding_hints = false
+show_shape_size_readout = false
+show_light_mode_toasts = false
+
+[ui.toolbar]
+backend = "builtin"
+top_pinned = false
+top_minimized = false
+show_zoom_chip = false
+show_preset_toasts = false
+show_tool_preview = false
+
+[ui.click_highlight]
+enabled = false
+
+[ui.context_menu]
+enabled = false
+
+[boards]
+show_board_badge = false
+show_pan_badge = false
+
+[drawing]
+default_eraser_mode = "stroke"
+
+[session]
+persist_transparent = true
+persist_whiteboard = true
+persist_blackboard = true
+persist_history = true
+restore_tool_state = true
+autosave_enabled = true
+
+[tablet]
+enabled = true
+pressure_enabled = true
+min_thickness = 1.0
+max_thickness = 10.0
+auto_eraser_switch = true
+pressure_variation_threshold = 0.1
+
+[tablet.stylus_button]
+action = "toggle_radial_menu"

@@ -33,26 +33,9 @@ hl.bind("SUPER + S", function()
     end
 end)
 
--- Load the tested build after startup. Skip retries after an interrupted load.
+-- Rebuild the local plugin whenever Hyprland's ABI changes, then load it.
 hl.on("hyprland.start", function()
-    hl.exec_cmd([[
-        {
-            plugin="$HOME/.local/share/caelestia/plugins/dynamic-cursors-0.57.1.so"
-            pending="$HOME/.config/caelestia/dynamic-cursors-load-pending"
-            expected_abi="acc1aa0bfd4bd575dcb0f76c35ccf12b660a1ab9_aq_0.16_hu_0.14_hg_0.6_hc_0.1_hlg_0.6"
-            if [ -e "$pending" ]; then
-                echo "Skipped Dynamic Cursors: a previous load did not finish."
-            elif [ -r "$plugin" ] && [ "$(hyprctl -j version | jq -r .abiHash)" = "$expected_abi" ]; then
-                touch "$pending" || exit 1
-                hyprctl plugin load "$plugin"
-                if hyprctl plugin list | grep -q "Plugin dynamic-cursors" && hyprctl reload; then
-                    rm -f "$pending"
-                fi
-            else
-                echo "Skipped Dynamic Cursors: matching plugin or Hyprland ABI unavailable."
-            fi
-        } > "$HOME/.config/caelestia/dynamic-cursors-test.log" 2>&1
-    ]])
+    hl.exec_cmd("/home/sahil/.local/bin/caelestia-load-dynamic-cursors")
 end)
 hl.env("HYPRCURSOR_THEME", require("variables").cursorTheme)
 hl.env("HYPRCURSOR_SIZE", "24")
@@ -61,6 +44,8 @@ if hl.plugin.dynamic_cursors then
     hl.config({ plugin = { dynamic_cursors = {
         enabled = true,
         mode = "tilt",
+        -- OpenTabletDriver in AbsoluteMode moves via cursor warps instead of relative deltas.
+        ignore_warps = false,
         shake = { enabled = true, base = 4.0, speed = 4.0, limit = 8.0, timeout = 2000 },
         hyprcursor = {
             enabled = true,
@@ -171,3 +156,63 @@ hl.bind("ALT + TAB", function()
         previous_workspace = origin
     end
 end, { description = "Toggle previous workspace" })
+
+-- Hex hold-to-talk dictation.
+hl.bind("ALT + Space", hl.dsp.global("anomaly.hex:dictation"))
+
+-- Hex Annotate.
+hl.bind("F9", hl.dsp.global("anomaly.hex:capture"))
+
+-- KDE-style smooth cursor zoom (default: edge-push; Super + Alt + Z toggles continuous follow).
+hl.config({ cursor = { zoom_rigid = false, zoom_detached_camera = true } })
+hl.animation({ leaf = "zoomFactor", enabled = true, speed = 3, bezier = "emphasizedDecel" })
+
+local function scale_zoom(factor)
+    local cur = hl.get_config("cursor.zoom_factor") or 1.0
+    local next_val = cur * factor
+    if next_val < 1.05 then
+        next_val = 1.0
+    elseif next_val > 10.0 then
+        next_val = 10.0
+    end
+    hl.config({ cursor = { zoom_factor = next_val } })
+end
+
+local function toggle_default_zoom()
+    local cur = hl.get_config("cursor.zoom_factor") or 1.0
+    hl.config({ cursor = { zoom_factor = (cur > 1.05) and 1.0 or 2.0 } })
+end
+
+hl.bind("CTRL + SHIFT + SUPER + Equal", function() scale_zoom(1.25) end, { repeating = true, description = "Zoom in" })
+hl.bind("CTRL + SHIFT + SUPER + Minus", function() scale_zoom(0.8) end, { repeating = true, description = "Zoom out" })
+hl.bind("CTRL + 1", toggle_default_zoom, { description = "Toggle ZoomIt default zoom (2x)" })
+hl.bind("SUPER + SHIFT + Z", toggle_default_zoom, { description = "Toggle default zoom (2x)" })
+hl.bind("SUPER + BackSpace", function()
+    hl.config({ cursor = { zoom_factor = 1.0 } })
+end, { description = "Reset zoom" })
+
+hl.bind("SUPER + SHIFT + mouse_up", function() scale_zoom(1.25) end, { description = "Zoom in" })
+hl.bind("SUPER + SHIFT + mouse_down", function() scale_zoom(0.8) end, { description = "Zoom out" })
+hl.bind("SUPER + SHIFT + mouse:274", function()
+    hl.config({ cursor = { zoom_factor = 1.0 } })
+end, { description = "Reset zoom" })
+
+hl.bind("SUPER + ALT + Z", function()
+    local detached = not hl.get_config("cursor.zoom_detached_camera")
+    hl.config({ cursor = { zoom_rigid = false, zoom_detached_camera = detached } })
+    local label = detached and "Edge-push (moves at edges)" or "Follow cursor (continuous)"
+    hl.exec_cmd("notify-send -u low -t 1500 -a 'Zoom' -h string:x-canonical-private-synchronous:zoom-mode 'Zoom tracking' '" .. label .. "'")
+end, { description = "Toggle zoom tracking mode" })
+
+-- Live screen annotation (PowerToys/ZoomIt style, keeps drawings & settings; E to clear) with stylus pressure support.
+hl.layer_rule({ match = { namespace = "wayscriber.*" }, no_anim = true })
+hl.on("hyprland.start", function()
+    hl.exec_cmd([[
+        pgrep -u "$(id -u)" -x wayscriber >/dev/null ||
+            exec /home/sahil/.local/bin/wayscriber --daemon --no-tray
+    ]])
+end)
+hl.bind("CTRL + 2", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --daemon-toggle"), { description = "Toggle screen draw overlay (ZoomIt)" })
+hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --daemon-toggle"), { description = "Toggle screen draw overlay" })
+hl.bind("CTRL + 3", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --light-toggle"), { description = "Toggle draw scroll/click passthrough" })
+hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --light-toggle"), { description = "Toggle draw scroll/click passthrough" })

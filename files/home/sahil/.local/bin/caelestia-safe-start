@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HEALTH_CHECK="${HOME}/.local/bin/caelestia-health-check"
+REBUILD_SCRIPT="${HOME}/.local/bin/caelestia-rebuild"
+PROMPT_GUARD="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-rebuild-prompted"
+
+if "$HEALTH_CHECK" --check >/dev/null 2>&1; then
+    exec caelestia shell -d
+fi
+
+if [[ -e "$PROMPT_GUARD" ]]; then
+    exit 1
+fi
+touch "$PROMPT_GUARD"
+
+# Wait briefly for a terminal/compositor if invoked at very early startup
+if command -v foot >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+    foot --title="Caelestia Rebuild Required" -e bash -lc \
+        "\"${REBUILD_SCRIPT}\"; echo; read -rp 'Press Enter to close...' _" &
+fi
+exit 1

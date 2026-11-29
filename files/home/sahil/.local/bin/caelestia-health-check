@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Health check for Caelestia and Quickshell native dependencies and Qt ABI."""
+
+import argparse
+import glob
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+MARKER_FILE = Path("/var/lib/caelestia-rebuild-needed")
+ORDERED_PACKAGES = ("libcava", "qt6-m3shapes-git", "quickshell-git", "caelestia-shell")
+
+TARGET_GROUPS = {
+    "libcava": ["/usr/lib/libcava.so*"],
+    "qt6-m3shapes-git": [
+        "/usr/lib/libm3shapes.so",
+        "/usr/lib/qt6/qml/M3Shapes/libm3shapesplugin.so",
+    ],
+    "quickshell-git": ["/usr/bin/quickshell"],
+    "caelestia-shell": [
+        "/usr/lib/qt6/qml/Caelestia/lib/*.so",
+        "/usr/lib/qt6/qml/Caelestia/*/*.so",
+    ],
+}
+
+
+def expand_targets(patterns: list[str]) -> list[str]:
+    paths: list[str] = []
+    seen: set[str] = set()
+    for pattern in patterns:
+        for match in sorted(glob.glob(pattern)):
+            if match not in seen and os.path.isfile(match):
+                seen.add(match)
+                paths.append(match)
+    return paths
+
+
+def check_ldd(paths: list[str]) -> list[str]:
+    if not paths:
+        return []
+    proc = subprocess.run(["ldd", *paths], capture_output=True, text=True, check=False)
+    missing: list[str] = []
+    current = paths[0] if len(paths) == 1 else ""
+    for line in proc.stdout.splitlines():
+        stripped = line.strip()
+        if stripped.endswith(":") and stripped.startswith("/"):
+            current = stripped[:-1]
+        elif "=> not found" in stripped:
+            lib = stripped.split("=>", 1)[0].strip()
+            missing.append(f"{current}: missing {lib}")
+    return missing
+
+
+def check_quickshell_qt_compat() -> str | None:
+    if not os.path.exists("/usr/bin/quickshell"):
+        return None
+    proc = subprocess.run(
+        ["/usr/bin/quickshell", "--private-check-compat"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        msg = (proc.stderr or proc.stdout).strip()
+        return msg or f"quickshell --private-check-compat exited {proc.returncode}"
+    return None
+
+
+def inspect_health() -> tuple[list[str], list[str]]:
+    needed: set[str] = set()
+    reasons: list[str] = []
+
+    compat_err = check_quickshell_qt_compat()
+    if compat_err:
+        needed.update({"quickshell-git", "qt6-m3shapes-git", "caelestia-shell"})
+        reasons.append(compat_err)
+
+    for pkg, patterns in TARGET_GROUPS.items():
+        missing = check_ldd(expand_targets(patterns))
+        if missing:
+            needed.add(pkg)
+            if pkg in ("libcava", "qt6-m3shapes-git"):
+                needed.add("caelestia-shell")
+            reasons.extend(missing)
+
+    ordered = [pkg for pkg in ORDERED_PACKAGES if pkg in needed]
+    return ordered, reasons
+
+
+def notify_active_sessions(packages: list[str]) -> None:
+    pkg_str = " ".join(packages)
+    uid = 1000
+    runtime_dir = Path(f"/run/user/{uid}")
+    bus_path = runtime_dir / "bus"
+    if not bus_path.exists():
+        return
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin"),
+        "DBUS_SESSION_BUS_ADDRESS": f"unix:path={bus_path}",
+        "XDG_RUNTIME_DIR": str(runtime_dir),
+    }
+    subprocess.run(
+        [
+            "su",
+            "-s",
+            "/bin/sh",
+            "sahil",
+            "-c",
+            "notify-send -u critical 'Caelestia / Quickshell rebuild needed' "
+            f"'Run caelestia-rebuild (affected: {pkg_str})'",
+        ],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+        timeout=3,
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true", help="Report health status (default)")
+    group.add_argument("--packages", action="store_true", help="Print broken packages in build order")
+    group.add_argument("--pacman-hook", action="store_true", help="Run as pacman PostTransaction hook")
+    args = parser.parse_args()
+
+    packages, reasons = inspect_health()
+
+    if args.packages:
+        if packages:
+            print(" ".join(packages))
+            return 1
+        return 0
+
+    if args.pacman_hook:
+        if packages:
+            MARKER_FILE.parent.mkdir(parents=True, exist_ok=True)
+            MARKER_FILE.write_text(" ".join(packages) + "\n")
+            print(f"==> [caelestia] Rebuild needed for: {' '.join(packages)}")
+            for reason in reasons:
+                print(f"    - {reason}")
+            print("==> [caelestia] Run: caelestia-rebuild")
+            try:
+                notify_active_sessions(packages)
+            except Exception:
+                pass
+        else:
+            MARKER_FILE.unlink(missing_ok=True)
+        return 0
+
+    if packages:
+        print(f"Rebuild needed for: {' '.join(packages)}")
+        for reason in reasons:
+            print(f"  - {reason}")
+        return 1
+
+    print("Caelestia & Quickshell dependencies are healthy.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

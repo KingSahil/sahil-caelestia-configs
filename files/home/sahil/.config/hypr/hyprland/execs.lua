@@ -25,8 +25,8 @@ hl.on("hyprland.start", function()
     -- Forward bluetooth media commands to MPRIS
     hl.exec_cmd("mpris-proxy")
 
-    -- Start shell
-    hl.exec_cmd("caelestia shell -d")
+    -- Start shell (with dependency/Qt ABI guard)
+    hl.exec_cmd("/home/sahil/.local/bin/caelestia-safe-start")
 end)
 
 -- Resizer listeners

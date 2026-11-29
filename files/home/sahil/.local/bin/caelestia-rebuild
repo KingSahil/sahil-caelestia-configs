@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HEALTH_CHECK="${HOME}/.local/bin/caelestia-health-check"
+MARKER_FILE="/var/lib/caelestia-rebuild-needed"
+PROMPT_GUARD="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/caelestia-rebuild-prompted"
+
+ALL_PACKAGES=(libcava qt6-m3shapes-git quickshell-git caelestia-shell)
+PACKAGES=()
+
+if [[ "${1:-}" == "--all" ]]; then
+    PACKAGES=("${ALL_PACKAGES[@]}")
+else
+    if pkg_out="$("$HEALTH_CHECK" --packages 2>/dev/null)"; then
+        echo "Caelestia & Quickshell are already healthy."
+        if [[ -f "$MARKER_FILE" ]]; then
+            sudo rm -f "$MARKER_FILE" || true
+        fi
+        exit 0
+    else
+        read -r -a PACKAGES <<< "$pkg_out"
+    fi
+fi
+
+echo "==> Rebuilding broken Caelestia/Quickshell package(s): ${PACKAGES[*]}"
+sudo -v
+
+# Keep sudo timestamp alive during long C++ builds (quickshell-git)
+(
+    while true; do
+        sleep 50
+        sudo -n true 2>/dev/null || exit 0
+    done
+) &
+SUDO_KEEPALIVE_PID=$!
+trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
+
+rebuild_pkg() {
+    local pkg="$1"
+    echo ""
+    echo "==> [caelestia-rebuild] Building and installing: ${pkg}"
+    if ! paru -S --rebuild --noconfirm --skipreview "$pkg"; then
+        local clone_dir="${HOME}/.cache/paru/clone/${pkg}"
+        if [[ -d "$clone_dir" ]]; then
+            echo "==> [caelestia-rebuild] paru failed, retrying via local makepkg in ${clone_dir}"
+            (
+                cd "$clone_dir"
+                makepkg -sf --noconfirm
+                mapfile -t built_pkgs < <(makepkg --packagelist)
+                sudo pacman -U --noconfirm "${built_pkgs[@]}"
+            )
+        else
+            return 1
+        fi
+    fi
+}
+
+for pkg in "${PACKAGES[@]}"; do
+    rebuild_pkg "$pkg"
+done
+
+if [[ -f "$MARKER_FILE" ]]; then
+    sudo rm -f "$MARKER_FILE" || true
+fi
+rm -f "$PROMPT_GUARD"
+
+echo ""
+"$HEALTH_CHECK" --check
+
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+    echo "==> Restarting Caelestia shell..."
+    systemctl --user reset-failed caelestia-recovered-shell.service 2>/dev/null || true
+    caelestia shell -r -d || caelestia shell -d
+fi
+
+echo "==> Done! Caelestia is healthy and running."

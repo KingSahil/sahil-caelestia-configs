@@ -1,0 +1,1 @@
+ACTION=="add|bind", SUBSYSTEM=="i2c", KERNEL=="i2c-VEN_04F3:00", ATTR{power/wakeup}="disabled"

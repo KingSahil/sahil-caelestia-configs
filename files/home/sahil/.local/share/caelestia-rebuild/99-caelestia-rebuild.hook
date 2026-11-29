@@ -1,0 +1,26 @@
+[Trigger]
+Operation = Upgrade
+Operation = Install
+Type = Package
+Target = qt6-*
+Target = sndio
+Target = libpipewire
+Target = pipewire
+Target = aubio
+Target = fftw
+Target = portaudio
+Target = libqalculate
+Target = cpptrace
+Target = jemalloc
+Target = ddcutil
+Target = alsa-lib
+Target = libpulse
+Target = iniparser
+Target = sdl2*
+Target = wayland*
+Target = mesa
+
+[Action]
+Description = Checking Caelestia & Quickshell compatibility after system library update...
+When = PostTransaction
+Exec = /usr/local/bin/caelestia-health-check --pacman-hook
