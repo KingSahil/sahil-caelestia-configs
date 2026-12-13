@@ -73,17 +73,21 @@
                 "/home/sahil/.local/bin/zinc"
             ]
         },
-        "showOverFullscreen": true,
         "idle": {
             "lockBeforeSleep": true,
             "timeouts": [
                 {
-                    "timeout": 300,
+                    "enabled": true,
                     "idleAction": "dpms off",
-                    "returnAction": "dpms on"
+                    "inhibitWhenAudio": false,
+                    "inhibitWhenCharging": false,
+                    "respectInhibitors": true,
+                    "returnAction": "dpms on",
+                    "timeout": 300
                 }
             ]
-        }
+        },
+        "showOverFullscreen": true
     },
     "launcher": {
         "actions": [
@@ -269,6 +273,10 @@
     "notifs": {
         "fullscreen": "On"
     },
+    "osd": {
+        "enableMicrophone": false,
+        "enabled": true
+    },
     "services": {
         "audioIncrement": 0.05,
         "clockFormat": "TwelveHour",
@@ -293,5 +301,41 @@
                 "shutdown"
             ]
         }
+    },
+    "utilities": {
+        "quickToggles": [
+            {
+                "enabled": true,
+                "id": "wifi"
+            },
+            {
+                "enabled": true,
+                "id": "bluetooth"
+            },
+            {
+                "enabled": true,
+                "id": "mic"
+            },
+            {
+                "enabled": true,
+                "id": "settings"
+            },
+            {
+                "enabled": true,
+                "id": "gameMode"
+            },
+            {
+                "enabled": true,
+                "id": "wallpaperPlaying"
+            },
+            {
+                "enabled": true,
+                "id": "dnd"
+            },
+            {
+                "enabled": false,
+                "id": "vpn"
+            }
+        ]
     }
 }

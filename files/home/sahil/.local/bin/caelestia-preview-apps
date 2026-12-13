@@ -53,12 +53,20 @@ def update_discord_selected():
             data = current.read_bytes()
             if data != last:
                 scheme = json.loads(data)
-                update_discord(scheme['colours'])
                 env = {**os.environ, 'SCHEME_COLOURS': json.dumps(scheme['colours']), 'SCHEME_MODE': scheme['mode']}
                 subprocess.run([str(Path.home() / '.local/bin/bibata-caelestia-builder'), 'build', '--dest', str(Path.home() / '.local/share/icons/Bibata-Caelestia')], env=env, check=True)
+                if current.read_bytes() != data:
+                    continue
+                if signature := os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+                    size = subprocess.check_output(['gsettings', 'get', 'org.gnome.desktop.interface', 'cursor-size'], text=True).strip()
+                    result = subprocess.check_output(['hyprctl', '-i', signature, 'setcursor', 'Bibata-Caelestia', size], text=True).strip()
+                    if result != 'ok':
+                        raise ValueError(f'Hyprland cursor reload failed: {result}')
+                    print('Reloaded Bibata-Caelestia in Hyprland', flush=True)
                 last = data
+                update_discord(scheme['colours'])
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
-            print(f'Caelestia Discord theme: {exc}', flush=True)
+            print(f'Caelestia wallpaper theme: {exc}', flush=True)
         time.sleep(0.25)
 
 threading.Thread(target=update_apps, daemon=True).start()

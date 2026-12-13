@@ -48,9 +48,10 @@ hl.on("window.open", function(window)
     hl.dispatch(hl.dsp.focus({ window = window }))
 end)
 
--- Rebuild the local plugin whenever Hyprland's ABI changes, then load it.
+-- Set the cursor theme before the plugin caches Hyprland's cursor state.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("/home/sahil/.local/bin/caelestia-load-dynamic-cursors")
+    local vars = require("variables")
+    hl.exec_cmd(string.format("hyprctl setcursor '%s' %d && /home/sahil/.local/bin/caelestia-load-dynamic-cursors", vars.cursorTheme, vars.cursorSize))
 end)
 hl.env("HYPRCURSOR_THEME", require("variables").cursorTheme)
 hl.env("HYPRCURSOR_SIZE", "24")

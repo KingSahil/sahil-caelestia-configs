@@ -738,15 +738,7 @@ def reload_system_cursors(theme_name: str = "Bibata-Caelestia", size: int = 24) 
         run_as_user(["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme_name])
         run_as_user(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)])
 
-    # Reload the rebuilt theme directly. Hyprland recreates its cursor manager.
-    if shutil.which("hyprctl"):
-        import glob
-
-        signatures = {Path(sock).parent.name for sock in glob.glob(f"/run/user/{uid}/hypr/*/.socket.sock")}
-        for signature in sorted(signatures):
-            run_as_user(["hyprctl", "setcursor", theme_name, str(size)], {"HYPRLAND_INSTANCE_SIGNATURE": signature})
-        if not signatures:
-            run_as_user(["hyprctl", "setcursor", theme_name, str(size)])
+    # Hyprland loads the rebuilt theme at session start, before Dynamic Cursors.
 
 
 def detect_cursor_size() -> int:
@@ -1359,7 +1351,7 @@ def main():
 
         t1 = time.perf_counter()
         dest_str = ", ".join(str(d) for d in target_dirs)
-        print(f"Successfully built and reloaded Bibata-Caelestia (size {applied_size}) with {len(built_cursors)} cursors in {t1 - t0:.3f}s -> {dest_str}")
+        print(f"Successfully built Bibata-Caelestia (size {applied_size}) with {len(built_cursors)} cursors in {t1 - t0:.3f}s -> {dest_str}")
 
 
 if __name__ == "__main__":
