@@ -5,6 +5,8 @@ import html
 import re
 import sys
 import time
+from pathlib import Path
+from unicodedata import normalize
 
 from .. import config
 from ..i18n import _
@@ -16,6 +18,40 @@ AUTH_CODE_RE = re.compile(r"\b(\d{4,10})\b")
 # list is periodically re-requested and anything the phone does not send again is dropped.
 RESYNC_INTERVAL = 120
 RESYNC_GRACE = 6
+ZAPFAST = Path.home() / ".local/bin/zapfast"
+
+
+def international_number(value: str) -> str:
+    value = value.strip()
+    if not re.fullmatch(r"\+[0-9][0-9 ()-]+", value):
+        return ""
+    digits = re.sub(r"[^0-9]", "", value)
+    return digits if 7 <= len(digits) <= 15 else ""
+
+
+def normalized_name(value: str) -> str:
+    return " ".join(normalize("NFC", value).casefold().split())
+
+
+def whatsapp_target(title: str, group: str, contacts) -> tuple[str, ...]:
+    if group or not title.strip():
+        return ()
+    digits = international_number(title)
+    if not digits:
+        name = normalized_name(title)
+        numbers = {
+            phone.strip()
+            for contact in contacts
+            if normalized_name(contact["name"]) == name
+            for phone in contact["phones"]
+            if phone.strip()
+        }
+        # Compare formatted variants of the same number, and retain local
+        # numbers as possible competing matches.
+        candidates = {international_number(phone) or phone for phone in numbers}
+        if len(candidates) == 1 and numbers:
+            digits = international_number(next(iter(numbers)))
+    return (f"https://wa.me/{digits}",) if digits else ()
 
 
 class PhoneNotification:
@@ -32,6 +68,7 @@ class PhoneNotification:
         self.title = pkt.get_str("title")
         self.text = pkt.get_str("text")
         self.group = pkt.get_str("groupName")
+        self.chat_title = self.title
         self.dismissable = pkt.get_bool("isClearable")
         self.silent = pkt.get_bool("silent")
         self.payload_hash = pkt.get_str("payloadHash")
@@ -148,6 +185,8 @@ class NotificationsPlugin(Plugin):
 
     async def _show(self, n: PhoneNotification) -> None:
         actions = [("default", _("Open"))]
+        if n.app.casefold() in {"whatsapp", "whatsapp business"}:
+            actions.append(("show-zapfast", _("Show")))
         actions += [(f"action:{a}", a) for a in n.actions]
         if n.reply_id:
             actions.append(("reply", _("Reply")))
@@ -176,7 +215,13 @@ class NotificationsPlugin(Plugin):
             run_detached(sys.executable, "-m", "caelestia_connect.ui", "--reply", self.device.id, nid)
         elif key == "dismiss":
             self.dismiss(nid)
-        elif key == "default":
+        elif key in {"default", "show-zapfast"}:
+            n = self.notifications.get(nid)
+            if n and n.app.casefold() in {"whatsapp", "whatsapp business"}:
+                contacts = self.device.plugin("contacts")
+                target = whatsapp_target(n.chat_title, n.group, contacts.contacts.values() if contacts else ())
+                if run_detached(str(ZAPFAST), *target):
+                    return
             run_detached(
                 sys.executable, "-m", "caelestia_connect.ui", "--device", self.device.id, "--page", "notifications"
             )

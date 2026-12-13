@@ -105,7 +105,6 @@ Item {
                     {
                         isClose: true
                     },
-                    ...(root.notif?.appName?.toLowerCase() === "whatsapp" ? [{ isShow: true }] : []),
                     ...(root.notif?.actions ?? []),
                     {
                         isCopy: true
@@ -139,8 +138,6 @@ Item {
                         onClicked: {
                             if (action.modelData.isClose) {
                                 root.notif.close();
-                            } else if (action.modelData.isShow) {
-                                Quickshell.execDetached(["bash", "-c", "if hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == \"special:zapfast\")' >/dev/null; then hyprctl dispatch focuswindow class:^zapfast$; else hyprctl dispatch togglespecialworkspace zapfast; fi"]);
                             } else if (action.modelData.isCopy) {
                                 Quickshell.clipboardText = root.notif.body;
                                 actionInner.item.text = "inventory";
@@ -157,7 +154,7 @@ Item {
                         id: actionInner
 
                         anchors.centerIn: parent
-                        sourceComponent: action.modelData.isClose || action.modelData.isCopy ? iconBtn : action.modelData.isShow ? textComp : root.notif?.hasActionIcons ? iconComp : textComp
+                        sourceComponent: action.modelData.isClose || action.modelData.isCopy ? iconBtn : root.notif?.hasActionIcons ? iconComp : textComp
                     }
 
                     Component {
@@ -183,7 +180,7 @@ Item {
                         id: textComp
 
                         StyledText {
-                            text: action.modelData.isShow ? "Show" : action.modelData.text
+                            text: action.modelData.text
                             color: Colours.palette.m3onSurfaceVariant
                         }
                     }
