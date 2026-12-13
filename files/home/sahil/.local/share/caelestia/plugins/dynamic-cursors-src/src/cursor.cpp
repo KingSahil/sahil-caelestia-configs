@@ -385,7 +385,8 @@ void CDynamicCursors::onCursorMoved(Pointer::CPointerManager* pointers) {
 
 void CDynamicCursors::setShape(const std::string& shape) {
     g_pConfigHandler->m_shapeRules->activate(shape);
-    highres.loadShape(shape);
+    // Shake-to-find always displays the themed pointing arrow.
+    highres.loadShape("left_ptr");
 }
 
 void CDynamicCursors::unsetShape() {
@@ -393,7 +394,7 @@ void CDynamicCursors::unsetShape() {
 }
 
 void CDynamicCursors::updateTheme() {
-    highres.update();
+    highres.reloadTheme();
 }
 
 /*

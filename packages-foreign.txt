@@ -8,6 +8,7 @@ hex-bin
 libcava
 pacmangr
 papirus-folders
+peaclock
 python-materialyoucolor
 qt6-m3shapes-git
 qtengine
@@ -18,4 +19,3 @@ spotify
 ttf-rubik-vf
 typeless-bin
 zapfast-bin
-zinc-term-git

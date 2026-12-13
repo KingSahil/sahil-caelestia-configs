@@ -4,7 +4,7 @@ hl.monitor({ output = "eDP-1", mode = "2560x1600@240", position = "0x0", scale =
 hl.config({ xwayland = { force_zero_scaling = true } })
 
 -- Show/hide ZapFast without closing it.
-hl.bind("SUPER + S", function()
+hl.bind("SUPER + Z", function()
     local target = "special:zapfast"
     local special = hl.get_active_special_workspace()
     if special and special.name == target then
@@ -31,6 +31,21 @@ hl.bind("SUPER + S", function()
             hl.dispatch(hl.dsp.exec_cmd("zapfast", { workspace = target }))
         end
     end
+end)
+
+-- Open files launched from the ZapFast scratchpad on the normal workspace beneath it.
+hl.on("window.open", function(window)
+    local special = hl.get_active_special_workspace()
+    local normal = hl.get_active_workspace()
+    if not special or special.name ~= "special:zapfast" or not normal
+        or not window.workspace or window.workspace.name ~= special.name
+        or not window.class or window.class:lower() == "zapfast" then
+        return
+    end
+
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = normal, follow = false }))
+    hl.dispatch(hl.dsp.workspace.toggle_special("zapfast"))
+    hl.dispatch(hl.dsp.focus({ window = window }))
 end)
 
 -- Rebuild the local plugin whenever Hyprland's ABI changes, then load it.
@@ -104,58 +119,9 @@ hl.bind("SUPER + ALT + M", hl.dsp.workspace.toggle_special("minimized"))
 hl.bind("CTRL + ALT + Left", hl.dsp.exec_cmd("/home/sahil/.local/bin/caelestia-camera-rotate left"))
 hl.bind("CTRL + ALT + Right", hl.dsp.exec_cmd("/home/sahil/.local/bin/caelestia-camera-rotate right"))
 
--- Keep a shared history for normal and special workspaces.
-local current_workspace
-local previous_workspace
-local switching_workspace = false
-
-local function remember_workspace(name)
-    if not switching_workspace and name and name ~= "" and name ~= current_workspace then
-        previous_workspace = current_workspace
-        current_workspace = name
-    end
-end
-
-local function active_workspace_name()
-    local workspace = hl.get_active_special_workspace() or hl.get_active_workspace()
-    return workspace and workspace.name
-end
-
-remember_workspace(active_workspace_name())
-hl.on("workspace.active", function(workspace)
-    if workspace and workspace.name then
-        remember_workspace(workspace.name)
-    end
-end)
-hl.on("workspace.special_active", function(workspace)
-    if workspace and workspace.name then
-        remember_workspace(workspace.name)
-    else
-        local normal = hl.get_active_workspace()
-        remember_workspace(normal and normal.name)
-    end
-end)
-
+-- Toggle between the two most recently focused normal workspaces.
 hl.config({ binds = { allow_workspace_cycles = true } })
-hl.bind("ALT + TAB", function()
-    local target = previous_workspace
-    if not target then
-        hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
-        return
-    end
-    local origin = active_workspace_name()
-    switching_workspace = true
-    local special = hl.get_active_special_workspace()
-    if special and not target:match("^special:") then
-        hl.dispatch(hl.dsp.workspace.toggle_special((special.name:gsub("^special:", ""))))
-    end
-    hl.dispatch(hl.dsp.focus({ workspace = target }))
-    switching_workspace = false
-    current_workspace = active_workspace_name()
-    if current_workspace == target then
-        previous_workspace = origin
-    end
-end, { description = "Toggle previous workspace" })
+hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "previous" }), { description = "Toggle previous workspace" })
 
 -- Hex hold-to-talk dictation.
 hl.bind("ALT + Space", hl.dsp.global("anomaly.hex:dictation"))
@@ -216,3 +182,6 @@ hl.bind("CTRL + 2", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --daemon-
 hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --daemon-toggle"), { description = "Toggle screen draw overlay" })
 hl.bind("CTRL + 3", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --light-toggle"), { description = "Toggle draw scroll/click passthrough" })
 hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --light-toggle"), { description = "Toggle draw scroll/click passthrough" })
+
+-- Toggle power hub / session menu with Alt + F4.
+hl.bind("ALT + F4", hl.dsp.exec_cmd("caelestia shell drawers toggle session"), { description = "Toggle power hub / session menu" })

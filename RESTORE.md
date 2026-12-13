@@ -1,4 +1,4 @@
-Caelestia / Hyprland desktop backup — updated 29 November 2026 (IST)
+Caelestia / Hyprland desktop backup — updated 13 December 2026 (IST)
 
 files/ mirrors the original filesystem paths. Extract to a temporary directory,
 inspect, and restore only the needed files. Use administrator privileges for
@@ -74,3 +74,7 @@ System configuration and themes
 /boot/grub/themes/evangelion
 /opt/zen-browser-bin/config.js
 /opt/zen-browser-bin/defaults/pref/config-prefs.js
+
+The dashboard equalizer requires EasyEffects. Import the included
+`Caelestia Equalizer.json` output preset in EasyEffects and load it before
+using the dashboard controls.

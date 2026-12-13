@@ -12,6 +12,7 @@ import qs.components
 import qs.components.containers
 import qs.services
 import qs.modules.bar
+import qs.modules.session as Session
 
 StyledWindow {
     id: root
@@ -20,6 +21,7 @@ StyledWindow {
     readonly property alias interactionWrapper: interactions
 
     readonly property ScreenState screenState: ShellState.forScreen(screen)
+    readonly property bool usePowerHub: PowerHubConfig.enabled
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
@@ -58,17 +60,26 @@ StyledWindow {
         return Math.max(...thresholds);
     }
 
-    onHasFullscreenChanged: panels.popouts.close()
+    onHasFullscreenChanged: {
+        if (!usePowerHub)
+            screenState.session = false;
+        panels.notch.expanded = false;
+        panels.popouts.close();
+    }
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     // >>> caelestia-notes: lets the dashboard take keyboard focus so you can type in Notes >>>
     // original: WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || screenState.dashboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: sessionMenu.opened
+        ? WlrKeyboardFocus.Exclusive
+        : screenState.launcher || (!usePowerHub && screenState.session) || screenState.dashboard
+            ? WlrKeyboardFocus.OnDemand
+            : WlrKeyboardFocus.None
     // <<< caelestia-notes <<<
 
-    mask: hasFullscreen ? emptyRegion : regions
+    mask: sessionMenu.opened ? null : hasFullscreen ? emptyRegion : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -142,10 +153,13 @@ StyledWindow {
 
         active: {
             const s = root.screenState;
-            if (root.hasFullscreen && (s.launcher || s.session || s.sidebar || s.dashboard || s.osd || s.utilities))
+            if (s.session && root.usePowerHub)
+                return false;
+            // Keep the fullscreen app focused when only the volume or brightness OSD is visible.
+            if (root.hasFullscreen && (s.launcher || (!root.usePowerHub && s.session) || s.sidebar || s.dashboard || s.utilities))
                 return true;
             const conf = root.contentItem.Config;
-            if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
+            if ((s.launcher && conf.launcher.enabled) || (!root.usePowerHub && s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
                 return true;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
                 return true;
@@ -156,7 +170,8 @@ StyledWindow {
         windows: [root]
         onCleared: {
             root.screenState.launcher = false;
-            root.screenState.session = false;
+            if (!root.usePowerHub)
+                root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
             root.screenState.osd = false;
@@ -168,7 +183,7 @@ StyledWindow {
 
     StyledRect {
         anchors.fill: parent
-        opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
+        opacity: (!root.usePowerHub && root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
         color: Colours.palette.m3scrim
 
         Behavior on opacity {
@@ -180,7 +195,7 @@ StyledWindow {
 
     Item {
         anchors.fill: parent
-        opacity: root.surfaceColour.a
+        opacity: root.surfaceColour.a * (Colours.transparency.enabled ? (1 - sessionMenu.reveal) : 1)
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -211,6 +226,16 @@ StyledWindow {
 
             panel: panels.dashboard
             deformAmount: 0.1
+        }
+
+        PanelBg {
+            id: notchBg
+
+            panel: panels.notch
+            deformAmount: panels.notch.shouldBeActive ? 0.42 : 0.1
+            y: Math.max(root.borderThickness - panels.notch.height - 2, panels.notch.y + root.borderThickness)
+            implicitWidth: panels.notch.width
+            implicitHeight: panels.notch.height
         }
 
         PanelBg {
@@ -305,6 +330,9 @@ StyledWindow {
             dashboard.transform: Matrix4x4 {
                 matrix: dashBg.deformMatrix
             }
+            notch.transform: Matrix4x4 {
+                matrix: notchBg.deformMatrix
+            }
             launcher.transform: Matrix4x4 {
                 matrix: launcherBg.deformMatrix
             }
@@ -340,6 +368,17 @@ StyledWindow {
 
             fullscreen: root.hasFullscreen
         }
+    }
+
+    Session.Menu {
+        id: sessionMenu
+
+        objectName: "sessionMenu"
+        anchors.fill: parent
+        z: 100
+        screen: root.screen
+        screenState: root.screenState
+        bar: bar
     }
 
     ShellState.ComponentRef {

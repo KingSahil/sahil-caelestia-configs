@@ -17,6 +17,8 @@ Item {
     property color colourAnimated: colour
 
     Behavior on colourAnimated {
+        enabled: !GameMode.enabled
+
         CAnim {}
     }
 
@@ -75,30 +77,40 @@ Item {
         opacity: modelData?.isOccupied ? 1 : 0
 
         Behavior on topRadius {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
         }
 
         Behavior on bottomRadius {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
         }
 
         Behavior on topPadding {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
         }
 
         Behavior on bottomPadding {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
         }
 
         Behavior on opacity {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }

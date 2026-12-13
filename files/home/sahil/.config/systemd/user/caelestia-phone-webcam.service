@@ -5,7 +5,7 @@ StartLimitIntervalSec=0
 
 [Service]
 WorkingDirectory=/home/sahil/.local/share/caelestia-connect
-ExecStart=/home/sahil/.local/share/caelestia-connect/.venv/bin/python -m caelestia_connect.ui.webcam dd5bc950 /dev/video2
+ExecStart=/home/sahil/.local/share/caelestia-connect/.venv/bin/python -m caelestia_connect.ui.webcam bb4efb6a06664ccb84654aff24f6e6fd /dev/video2
 Restart=on-failure
 RestartSec=10
 

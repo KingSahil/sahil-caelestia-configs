@@ -4,6 +4,7 @@ import Quickshell
 import Caelestia.Config
 import qs.components
 import qs.components.controls
+import qs.services
 import qs.modules.bar as Bar
 import qs.modules.bar.popouts as BarPopouts
 
@@ -51,6 +52,16 @@ CustomMouseArea {
         return y > height - Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) - (isCorner ? Config.border.rounding : 0) && withinPanelWidth(panel, x, y);
     }
 
+    function inNotch(x: real, y: real): bool {
+        if (!panels.notch || panels.notch.offsetScale >= 1)
+            return false;
+        const topTrigger = Math.max(Config.border.minThickness, Config.border.thickness);
+        const nx = bar.implicitWidth + panels.notch.x;
+        const ny = root.borderThickness + panels.notch.y;
+        const nh = panels.notch.height * (1 - panels.notch.offsetScale);
+        return x >= nx && x <= nx + panels.notch.width && y >= topTrigger && y <= ny + nh + Tokens.padding.small;
+    }
+
     // Share desktop right-edge gestures with fullscreen: session first, sidebar next.
     function handleRightPanels(x: real, y: real, dragX: real): void {
         if (panels.sidebar.offsetScale === 1) {
@@ -77,8 +88,8 @@ CustomMouseArea {
                     screenState.sidebar = true;
             }
 
-            // Show/hide session on drag
-            if (pressed && inRightPanel(panels.sessionWrapper, dragStart.x, dragStart.y) && withinPanelHeight(panels.sessionWrapper, x, y)) {
+            // Show/hide session on drag (disabled when radial Power hub is active)
+            if (!PowerHubConfig.enabled && pressed && inRightPanel(panels.sessionWrapper, dragStart.x, dragStart.y) && withinPanelHeight(panels.sessionWrapper, x, y)) {
                 if (dragX < -Config.session.dragThreshold)
                     screenState.session = true;
                 else if (dragX > Config.session.dragThreshold)
@@ -107,7 +118,7 @@ CustomMouseArea {
             }
 
             // Show/hide session on drag
-            if (pressed && outOfSidebar && inRightPanel(panels.sessionWrapper, dragStart.x, dragStart.y) && withinPanelHeight(panels.sessionWrapper, x, y)) {
+            if (!PowerHubConfig.enabled && pressed && outOfSidebar && inRightPanel(panels.sessionWrapper, dragStart.x, dragStart.y) && withinPanelHeight(panels.sessionWrapper, x, y)) {
                 if (dragX < -Config.session.dragThreshold)
                     screenState.session = true;
                 else if (dragX > Config.session.dragThreshold)
@@ -121,7 +132,7 @@ CustomMouseArea {
                 if (showSidebarHover && !screenState.sidebar) {
                     screenState.sidebar = true;
                 } else {
-                    const inSidebarArea = inRightPanel(panels.sidebar, x, y) || inRightPanel(panels.sessionWrapper, x, y);
+                    const inSidebarArea = inRightPanel(panels.sidebar, x, y) || (!PowerHubConfig.enabled && inRightPanel(panels.sessionWrapper, x, y));
                     if (!inSidebarArea)
                         screenState.sidebar = false;
                 }
@@ -145,7 +156,11 @@ CustomMouseArea {
     acceptedButtons: fullscreen && !Config.general.showOverFullscreen ? Qt.NoButton : Qt.AllButtons
     hoverEnabled: true
 
-    onPressed: event => dragStart = Qt.point(event.x, event.y)
+    onPressed: event => {
+        dragStart = Qt.point(event.x, event.y);
+        if (NotchConfig.expandMode === "click" && panels.notch.hasControls && inNotch(event.x, event.y))
+            panels.notch.toggleExpanded();
+    }
     onContainsMouseChanged: {
         if (!containsMouse) {
             // Only hide if not activated by shortcut
@@ -159,6 +174,9 @@ CustomMouseArea {
 
             if (!utilitiesShortcutActive)
                 screenState.utilities = false;
+
+            if (panels.notch)
+                panels.notch.expanded = false;
 
             if (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
                 popouts.hasCurrent = false;
@@ -236,6 +254,34 @@ CustomMouseArea {
 
         // Show dashboard on hover
         const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
+
+        // Notch hover / click / disabled expansion logic
+        if (panels.notch) {
+            const mode = NotchConfig.expandMode;
+            if (mode === "none" || !panels.notch.hasControls || showDashboard) {
+                panels.notch.expanded = false;
+            } else if (mode === "hover") {
+                if (inNotch(x, y)) {
+                    panels.notch.expanded = true;
+                } else if (panels.notch.expanded) {
+                    const topTrigger = Math.max(Config.border.minThickness, Config.border.thickness);
+                    const nx = bar.implicitWidth + panels.notch.x;
+                    const ny = root.borderThickness + panels.notch.y;
+                    const nh = panels.notch.height;
+                    const inNotchGrace = x >= nx - 16 && x <= nx + panels.notch.width + 16 && y >= topTrigger && y <= ny + nh + 16;
+                    if (!inNotchGrace)
+                        panels.notch.expanded = false;
+                }
+            } else if (panels.notch.expanded) {
+                const topTrigger = Math.max(Config.border.minThickness, Config.border.thickness);
+                const nx = bar.implicitWidth + panels.notch.x;
+                const ny = root.borderThickness + panels.notch.y;
+                const nh = panels.notch.height;
+                const inNotchGrace = x >= nx - 24 && x <= nx + panels.notch.width + 24 && y >= topTrigger && y <= ny + nh + 24;
+                if (!inNotchGrace)
+                    panels.notch.expanded = false;
+            }
+        }
 
         // Always update visibility based on hover if not in shortcut mode
         if (!dashboardShortcutActive) {

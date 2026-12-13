@@ -31,7 +31,7 @@ Scope {
     signal flashMsg
 
     function handleKey(event: KeyEvent): void {
-        if (passwd.active)
+        if (!lock.secure || passwd.active || event.isAutoRepeat && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return))
             return;
 
         // Trigger howdy on enter while empty buffer
@@ -46,7 +46,8 @@ Scope {
             howdy.abort();
 
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-            passwd.start();
+            if (buffer.length > 0)
+                passwd.start();
         } else if (event.key === Qt.Key_Backspace) {
             if (event.modifiers & Qt.ControlModifier) {
                 buffer = "";
@@ -76,8 +77,8 @@ Scope {
     PamContext {
         id: passwd
 
-        config: "passwd"
-        configDirectory: Quickshell.shellPath("assets/pam.d")
+        config: "system-auth"
+        configDirectory: "/etc/pam.d"
 
         onMessageChanged: {
             if (message.startsWith("The account is locked"))

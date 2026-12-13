@@ -62,6 +62,7 @@ dnsmasq
 dosfstools
 duf
 e2fsprogs
+easyeffects
 efibootmgr
 efitools
 egl-wayland
@@ -125,6 +126,7 @@ linux-firmware
 localsend
 logrotate
 lsb-release
+lsp-plugins-lv2
 lsscsi
 lvm2
 man-db
@@ -166,6 +168,7 @@ papirus-folders
 papirus-icon-theme
 paru
 pavucontrol
+peaclock
 perl
 pipewire
 pipewire-alsa
@@ -199,6 +202,7 @@ seahorse
 sg3_utils
 smartmontools
 snapper
+snapshot
 sof-firmware
 spicetify-cli
 spicetify-marketplace-bin
@@ -248,5 +252,4 @@ ydotool
 zapfast-bin
 zed
 zen-browser-bin
-zinc-term-git
 zoxide

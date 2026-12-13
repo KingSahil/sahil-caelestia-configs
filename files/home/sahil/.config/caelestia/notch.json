@@ -1,0 +1,15 @@
+{
+    "enabled": false,
+    "showDuration": 4000,
+    "maxTitleWidth": 260,
+    "showArtist": true,
+    "artistFirst": true,
+    "showOnEmptyWorkspace": true,
+    "showWithWindows": true,
+    "alwaysCompact": false,
+    "compactWithWindows": true,
+    "showClock": true,
+    "showMusic": true,
+    "expandMode": "hover",
+    "showMediaControls": true
+}

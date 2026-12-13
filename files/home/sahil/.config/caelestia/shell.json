@@ -64,11 +64,24 @@
             "occupiedBg": false
         }
     },
+    "dashboard": {
+        "showOnHover": true
+    },
     "general": {
-        "showOverFullscreen": true,
         "apps": {
             "terminal": [
-                "zinc"
+                "/home/sahil/.local/bin/zinc"
+            ]
+        },
+        "showOverFullscreen": true,
+        "idle": {
+            "lockBeforeSleep": true,
+            "timeouts": [
+                {
+                    "timeout": 300,
+                    "idleAction": "dpms off",
+                    "returnAction": "dpms on"
+                }
             ]
         }
     },

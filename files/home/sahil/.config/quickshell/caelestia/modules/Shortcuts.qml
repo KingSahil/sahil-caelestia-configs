@@ -53,7 +53,7 @@ Scope {
         name: "session"
         description: "Toggle session menu"
         onPressed: {
-            if (root.hasFullscreen && !GlobalConfig.general.showOverFullscreen)
+            if (root.hasFullscreen && !GlobalConfig.general.showOverFullscreen && !PowerHubConfig.enabled)
                 return;
             const screenState = ShellState.forActive();
             screenState.session = !screenState.session;
@@ -119,7 +119,7 @@ Scope {
                 return;
             }
             if (list().split("\n").includes(drawer)) {
-                if (root.hasFullscreen && !GlobalConfig.general.showOverFullscreen && ["launcher", "dashboard", "session", "sidebar"].includes(drawer))
+                if (root.hasFullscreen && !GlobalConfig.general.showOverFullscreen && (["launcher", "dashboard", "sidebar"].includes(drawer) || (drawer === "session" && !PowerHubConfig.enabled)))
                     return;
                 const screenState = ShellState.forActive();
                 screenState[drawer] = !screenState[drawer];

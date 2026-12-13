@@ -107,7 +107,7 @@ ColumnLayout {
         id: repeater
 
         model: ScriptModel {
-            values: root.Config.bar.entries.values.filter(e => e.enabled)
+            values: root.Config.bar.entries.values.filter(e => e.enabled && !(PowerHubConfig.enabled && root.Config.session.enabled && e.id === "power"))
         }
 
         DelegateChooser {
@@ -190,12 +190,24 @@ ColumnLayout {
         readonly property string entryId: modelData.id
 
         Layout.topMargin: index === 0 ? root.vPadding : 0
-        Layout.bottomMargin: index === repeater.count - 1 ? root.vPadding : 0
+        Layout.bottomMargin: (index === repeater.count - 1 && !(PowerHubConfig.enabled && Config.session.enabled)) ? root.vPadding : 0
         Layout.alignment: Qt.AlignHCenter
 
         implicitWidth: item?.implicitWidth ?? 0
         implicitHeight: item?.implicitHeight ?? 0
 
         children: item
+    }
+
+    Loader {
+        active: PowerHubConfig.enabled && Config.session.enabled
+        visible: active
+        Layout.alignment: Qt.AlignHCenter
+        Layout.bottomMargin: root.vPadding
+
+        sourceComponent: Power {
+            objectName: "taskbarPowerButton"
+            screenState: root.screenState
+        }
     }
 }

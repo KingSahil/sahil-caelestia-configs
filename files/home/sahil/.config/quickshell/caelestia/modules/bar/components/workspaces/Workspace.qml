@@ -69,16 +69,20 @@ Item {
     Component.onCompleted: updateShape()
 
     Behavior on LazyListView.visibleHeight {
+        enabled: !GameMode.enabled
+
         Anim {}
     }
 
     Behavior on y {
-        enabled: root.LazyListView.ready
+        enabled: !GameMode.enabled && root.LazyListView.ready
 
         Anim {}
     }
 
     Behavior on opacity {
+        enabled: !GameMode.enabled
+
         Anim {
             type: Anim.DefaultEffects
         }
@@ -97,10 +101,14 @@ Item {
             animationDuration: Tokens.anim.durations.expressiveDefaultSpatial * Tokens.anim.durations.scale
 
             Behavior on color {
+                enabled: !GameMode.enabled
+
                 CAnim {}
             }
 
             Behavior on scale {
+                enabled: !GameMode.enabled
+
                 Anim {}
             }
         }
@@ -110,7 +118,7 @@ Item {
         id: textComponent
 
         StyledText {
-            animate: true
+            animate: !GameMode.enabled
             text: {
                 if (root.focused) {
                     const label = root.activeLabel;
@@ -234,12 +242,16 @@ Item {
                     opacity: LazyListView.adding || LazyListView.removing ? 0 : 1
 
                     Behavior on opacity {
+                        enabled: !GameMode.enabled
+
                         Anim {
                             type: Anim.DefaultEffects
                         }
                     }
 
                     Behavior on y {
+                        enabled: !GameMode.enabled
+
                         Anim {}
                     }
                 }

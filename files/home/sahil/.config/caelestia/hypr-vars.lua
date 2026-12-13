@@ -2,10 +2,10 @@ local scheme = require("scheme.current")
 
 return {
     -- Default Applications
-    terminal                    = "zinc",
+    terminal                    = "/home/sahil/.local/bin/zinc",
     kbTerminal                  = "SUPER + T",
     browser                     = "zen-browser",
-    editor                      = "zeditor",
+    editor                      = "$HOME/.local/bin/zeditor",
     fileExplorer                = "$HOME/.local/bin/atlas",
 
     -- Touchpad & Gestures
@@ -46,6 +46,6 @@ return {
     -- Clipboard & Emoji
 
     -- Special Workspaces
-    kbSpecialWs                 = "",
+    kbSpecialWs                 = "SUPER + M",
 
 }

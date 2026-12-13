@@ -49,9 +49,9 @@ Item {
                 view.y = target;
                 viewYAnim.type = type;
             } else {
-                viewYBehavior.enabled = false;
+                viewYBehavior.suppress = true;
                 view.y = target;
-                viewYBehavior.enabled = true;
+                viewYBehavior.suppress = false;
             }
         }
     }
@@ -121,6 +121,8 @@ Item {
             opacity: view.y < -Tokens.padding.extraSmall ? 0 : 1
 
             Behavior on opacity {
+                enabled: !GameMode.enabled
+
                 Anim {
                     type: Anim.DefaultEffects
                 }
@@ -137,6 +139,8 @@ Item {
             opacity: view.y > -root.maxViewY + Tokens.padding.extraSmall ? 0 : 1
 
             Behavior on opacity {
+                enabled: !GameMode.enabled
+
                 Anim {
                     type: Anim.DefaultEffects
                 }
@@ -173,6 +177,9 @@ Item {
 
         Behavior on y {
             id: viewYBehavior
+
+            property bool suppress: false
+            enabled: !GameMode.enabled && !suppress
 
             Anim {
                 id: viewYAnim

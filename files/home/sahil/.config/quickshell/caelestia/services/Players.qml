@@ -16,6 +16,15 @@ Singleton {
     readonly property MprisPlayer active: props.manualActive ?? list.find(p => getIdentity(p) === GlobalConfig.services.defaultPlayer) ?? list[0] ?? null
     property alias manualActive: props.manualActive
 
+    signal trackChanged(title: string, artist: string)
+    property MprisPlayer rememberedPlayer: null
+    readonly property MprisPlayer recentPlayer: list.find(p => p.isPlaying) ?? root.rememberedPlayer ?? root.active
+
+    onListChanged: {
+        if (root.rememberedPlayer && !list.includes(root.rememberedPlayer))
+            root.rememberedPlayer = null;
+    }
+
     // Dedup key for progressive metadata (e.g. mpv-mpris/yt-dlp player fills title then artist later).
     property string lastNowPlayingKey: ""
 
@@ -45,16 +54,13 @@ Singleton {
     // artist updates (common with mpv-mpris + yt-dlp player) never retrigger it. Watch
     // title/artist too and toast once both are usable.
     function maybeToastNowPlaying(): void {
-        if (!GlobalConfig.utilities.toasts.nowPlaying)
-            return;
-
         const player = root.active;
         if (!player)
             return;
 
         const title = player.trackTitle ?? "";
         const artist = player.trackArtist ?? "";
-        if (!title || !artist)
+        if (!title)
             return;
 
         const key = `${getIdentity(player)}\0${player.uniqueId}\0${title}\0${artist}`;
@@ -62,10 +68,19 @@ Singleton {
             return;
 
         lastNowPlayingKey = key;
+        root.trackChanged(title, artist);
+
+        if (!artist || !GlobalConfig.utilities.toasts.nowPlaying)
+            return;
+
         Toaster.toast(Tr.tr("Now playing"), Tr.trCtx("%1 - %2", "track artist and title").arg(artist).arg(title), "music_note");
     }
 
-    onActiveChanged: lastNowPlayingKey = ""
+    onActiveChanged: {
+        lastNowPlayingKey = "";
+        if (root.active?.isPlaying)
+            root.rememberedPlayer = root.active;
+    }
 
     Connections {
         function onPostTrackChanged(): void {
@@ -78,6 +93,11 @@ Singleton {
 
         function onTrackArtistChanged(): void {
             root.maybeToastNowPlaying();
+        }
+
+        function onIsPlayingChanged(): void {
+            if (root.active?.isPlaying)
+                root.rememberedPlayer = root.active;
         }
 
         target: root.active

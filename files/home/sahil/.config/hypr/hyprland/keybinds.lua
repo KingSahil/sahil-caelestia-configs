@@ -49,6 +49,21 @@ local function extend_keybind(base, suffix)
     return valid_keybind(base) and base .. " + " .. suffix or nil
 end
 
+-- Xournal++ mouse side buttons
+local function xournal_shortcut(key)
+    return function()
+        local window = hl.get_active_window()
+        local class = window and window.class:lower()
+        if class ~= "com.github.xournalpp.xournalpp" and class ~= "xournalpp" then
+            return { ok = false }
+        end
+        hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = key }))
+    end
+end
+
+hl.bind("mouse:276", xournal_shortcut("Y"), { auto_consuming = true, description = "Xournal++ Redo" })
+hl.bind("mouse:275", xournal_shortcut("Z"), { auto_consuming = true, description = "Xournal++ Undo" })
+
 -- Launcher
 local launcher_default = normalise_keybind("SUPER + SUPER_L")
 create_bind(

@@ -43,12 +43,16 @@ Item {
             opacity: AnimatedRepeater.adding || AnimatedRepeater.removing || !modelData || index === 0 || root.workspaces[index - 1]?.ws === modelData?.ws - 1 ? 0 : 1
 
             Behavior on opacity {
+                enabled: !GameMode.enabled
+
                 Anim {
                     type: Anim.DefaultEffects
                 }
             }
 
             Behavior on shift {
+                enabled: !GameMode.enabled
+
                 Anim {}
             }
         }

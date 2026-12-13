@@ -32,6 +32,14 @@ static void hcLogger(enum eHyprcursorLogLevel level, char* message) {
     LOG(Log::INFO, "[hc (dynamic)] {}", message);
 }
 
+void CHighresHandler::reloadTheme() {
+    // Caelestia can rebuild theme assets without changing the theme name.
+    loadedSize = 0;
+    texture = nullptr;
+    buffer = nullptr;
+    update();
+}
+
 void CHighresHandler::update() {
     static auto PUSEHYPRCURSOR = CConfigValue<Config::INTEGER>("cursor:enable_hyprcursor");
 
@@ -94,11 +102,16 @@ void CHighresHandler::update() {
         return manager;
     });
 
+    texture       = nullptr;
+    buffer        = nullptr;
     manager       = nullptr; // free old manager
     managerFuture = makeUnique<std::future<UP<Hyprcursor::CHyprcursorManager>>>(std::move(fut));
 }
 
 void CHighresHandler::loadShape(const std::string& name) {
+    shape = name;
+    if (!CONFIG(highresEnabled))
+        return;
     if (!manager) {
         // don't show old, potentially outdated shapes
         texture = nullptr;
@@ -143,6 +156,8 @@ void CHighresHandler::loadShape(const std::string& name) {
 }
 
 SP<Render::ITexture> CHighresHandler::getTexture() {
+    if (managerFuture && CONFIG(highresEnabled))
+        loadShape(shape);
     return texture;
 }
 

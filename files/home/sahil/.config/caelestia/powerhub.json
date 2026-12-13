@@ -1,0 +1,7 @@
+{
+    "enabled": true,
+    "confirmDangerous": true,
+    "statusChips": true,
+    "dialStyle": "rim",
+    "emblemMode": "void"
+}

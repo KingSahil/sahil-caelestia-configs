@@ -98,6 +98,8 @@ StyledClippingRect {
             }
 
             Behavior on opacity {
+                enabled: !GameMode.enabled
+
                 Anim {
                     type: Anim.DefaultEffects
                 }
@@ -148,6 +150,8 @@ StyledClippingRect {
             }
 
             Behavior on opacity {
+                enabled: !GameMode.enabled
+
                 Anim {
                     type: Anim.DefaultEffects
                 }
@@ -183,10 +187,14 @@ StyledClippingRect {
         }
 
         Behavior on scale {
+            enabled: !GameMode.enabled
+
             Anim {}
         }
 
         Behavior on opacity {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
@@ -218,12 +226,16 @@ StyledClippingRect {
                 Component.onCompleted: scale = Qt.binding(() => root.onSpecial ? 1 : 0.5)
 
                 Behavior on scale {
+                    enabled: !GameMode.enabled
+
                     Anim {}
                 }
             }
         }
 
         Behavior on opacity {
+            enabled: !GameMode.enabled
+
             Anim {
                 type: Anim.DefaultEffects
             }
@@ -231,12 +243,16 @@ StyledClippingRect {
     }
 
     Behavior on blur {
+        enabled: !GameMode.enabled
+
         Anim {
             type: Anim.StandardSmall
         }
     }
 
     Behavior on implicitHeight {
+        enabled: !GameMode.enabled
+
         Anim {}
     }
 }

@@ -32,8 +32,6 @@ esac
 echo ":: Checking dependencies"
 missing=()
 "$PY" -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1")' 2>/dev/null || missing+=(libadwaita python-gobject)
-"$PY" -c 'import cryptography' 2>/dev/null || missing+=(python-cryptography)
-"$PY" -c 'import evdev' 2>/dev/null || missing+=(python-evdev)
 command -v wl-copy >/dev/null || missing+=(wl-clipboard)
 command -v pactl >/dev/null || missing+=(libpulse)
 command -v sshfs >/dev/null || missing+=(sshfs)
@@ -46,6 +44,42 @@ if [ ! -w /dev/uinput ]; then
     echo "   Fix with: echo 'KERNEL==\"uinput\", GROUP=\"input\", MODE=\"0660\", TAG+=\"uaccess\"' | sudo tee /etc/udev/rules.d/60-uinput.rules"
 fi
 
+echo ":: Checking the Caelestia Connect Python environment"
+VENV="$SRC/.venv"
+VENV_PY="$VENV/bin/python3"
+if [ ! -x "$VENV_PY" ]; then
+    "$PY" -m venv --system-site-packages --without-pip "$VENV"
+fi
+
+check_local_dependencies() {
+    "$VENV_PY" - <<'PYTHON'
+import sysconfig
+from pathlib import Path
+
+import _cffi_backend
+import cffi
+import evdev
+import pycparser
+from cryptography.hazmat.bindings import _rust
+
+site_packages = Path(sysconfig.get_path("platlib")).resolve()
+for module in (cffi, _cffi_backend, pycparser, evdev, _rust):
+    if not Path(module.__file__).resolve().is_relative_to(site_packages):
+        raise SystemExit(f"{module.__name__} must be installed in {site_packages}")
+PYTHON
+}
+
+if ! check_local_dependencies; then
+    if command -v uv >/dev/null; then
+        uv pip install --python "$VENV_PY" --reinstall cryptography cffi evdev
+    else
+        "$VENV_PY" -m pip --version >/dev/null 2>&1 || "$VENV_PY" -m ensurepip
+        "$VENV_PY" -m pip install --ignore-installed cryptography cffi evdev
+    fi
+    check_local_dependencies
+fi
+"$VENV_PY" -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")'
+
 echo ":: Installing launchers into $BIN"
 mkdir -p "$BIN" "$APPS" "$ICONS" "$UNITS" "$NAUTILUS"
 for pair in "caelestia-connect:caelestia_connect.ui" "caelestia-connectd:caelestia_connect.daemon" \
@@ -54,7 +88,7 @@ for pair in "caelestia-connect:caelestia_connect.ui" "caelestia-connectd:caelest
     cat >"$BIN/$name" <<EOF
 #!/bin/sh
 export PYTHONPATH="$SRC\${PYTHONPATH:+:\$PYTHONPATH}"
-exec "$PY" -m $mod "\$@"
+exec "$VENV_PY" -m $mod "\$@"
 EOF
     chmod +x "$BIN/$name"
 done

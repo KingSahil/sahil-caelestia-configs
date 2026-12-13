@@ -140,6 +140,12 @@ QtObject {
                 Component {
                     BarClock {}
                 }
+                Component {
+                    NotchPanel {}
+                }
+                Component {
+                    BarPowerHub {}
+                }
             }
         },
         Component {

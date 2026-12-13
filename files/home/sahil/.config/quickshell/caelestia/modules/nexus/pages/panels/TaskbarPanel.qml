@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import qs.modules.nexus.common
+import qs.services
 
 PageBase {
     id: root
@@ -84,11 +85,18 @@ PageBase {
         }
 
         NavRow {
-            last: true
             icon: "schedule"
             text: Tr.tr("Clock")
             subtext: Tr.tr("Date, icon, background")
             onClicked: root.nState.openSubPage(10)
+        }
+
+        NavRow {
+            last: true
+            icon: "power_settings_new"
+            text: qsTr("Power hub")
+            subtext: PowerHubConfig.enabled ? qsTr("Enabled · radial menu, emblem") : qsTr("Disabled · classic side drawer")
+            onClicked: root.nState.openSubPage(12)
         }
 
         // Scroll actions

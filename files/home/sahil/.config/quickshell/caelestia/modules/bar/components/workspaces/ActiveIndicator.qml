@@ -22,14 +22,22 @@ StyledRect {
             return;
 
         const newStart = activeWs.LazyListView.layoutY;
+        const newEnd = newStart + activeWs.LazyListView.preferredHeight;
+        startAnim.stop();
+        endAnim.stop();
+
+        if (GameMode.enabled) {
+            start = newStart;
+            end = newEnd;
+            return;
+        }
+
         const goingUp = newStart < start;
         const leadingDuration = Tokens.anim.durations.expressiveDefaultSpatial;
         const trailingDuration = leadingDuration * (Config.bar.workspaces.activeTrail ? 1.5 : 1);
 
-        startAnim.stop();
-        endAnim.stop();
         startAnim.to = newStart;
-        endAnim.to = newStart + activeWs.LazyListView.preferredHeight;
+        endAnim.to = newEnd;
         startAnim.duration = goingUp ? leadingDuration : trailingDuration;
         endAnim.duration = goingUp ? trailingDuration : leadingDuration;
         startAnim.start();
@@ -51,6 +59,15 @@ StyledRect {
 
     Anim on end {
         id: endAnim
+    }
+
+    Connections {
+        function onEnabledChanged(): void {
+            if (GameMode.enabled)
+                root.runAnim();
+        }
+
+        target: GameMode
     }
 
     Connections {

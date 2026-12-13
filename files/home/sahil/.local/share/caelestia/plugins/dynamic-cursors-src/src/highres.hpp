@@ -13,6 +13,7 @@ class CHighresHandler {
 
     /* refreshes the hyprcursor theme and stuff, should be called if config values change */
     void update();
+    void reloadTheme();
 
     /* update the currently loaded shape */
     void loadShape(const std::string& name);

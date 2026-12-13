@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import fcntl
 import json
+import os
 import select
 import signal
 import struct
@@ -20,7 +21,7 @@ from .mirroring import _camera_rotation, adb_transport
 SUBSCRIBE_EVENT = 0x4020565A
 DEQUEUE_EVENT = 0x80885659
 CLIENT_USAGE = 0x10E00001
-WIDTH, HEIGHT = 1280, 720
+WIDTH, HEIGHT = 960, 1280
 saved_rotation = read_json(CONFIG_DIR / "webcam-rotation.json", {})
 rotation_offset = saved_rotation.get("angle", 0) if isinstance(saved_rotation, dict) else 0
 if rotation_offset not in (0, 90, 180, 270):
@@ -34,10 +35,13 @@ def selected_transport(device_id: str) -> str | None:
     )
     selected = next(
         (phone for phone in json.loads(state.stdout)["devices"]
-         if phone["id"] == device_id and phone["paired"] and phone["reachable"]),
+         if phone["id"] == device_id and phone["paired"]),
         None,
     )
-    return adb_transport("adb", selected.get("address", "")) if selected else None
+    if selected is None:
+        return None
+    address = selected.get("address", "") if selected["reachable"] else ""
+    return adb_transport("adb", address, selected["id"])
 
 
 async def stop(process: asyncio.subprocess.Process) -> None:
@@ -71,14 +75,17 @@ def preview_active() -> bool:
         return False
 
 
-def camera_input() -> str | None:
-    for name in sorted(Path("/sys/class/video4linux").glob("video*/name")):
-        try:
-            if name.read_text().strip() == "Caelestia Camera Input":
-                return "/dev/" + name.parent.name
-        except OSError:
-            continue
-    return None
+def webcam_filter(angle: int, facing: str) -> str:
+    transforms = {0: [], 90: ["transpose=clock"], 180: ["hflip", "vflip"], 270: ["transpose=cclock"]}
+    filters = transforms[angle]
+    if facing == "back":
+        filters.append("hflip")
+    filters.extend((
+        f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease:force_divisible_by=2",
+        f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2",
+        "setsar=1",
+    ))
+    return ",".join(filters)
 
 
 async def capture(device_id: str, device: str) -> None:
@@ -86,87 +93,46 @@ async def capture(device_id: str, device: str) -> None:
     transport = await asyncio.to_thread(selected_transport, device_id)
     if not transport:
         raise RuntimeError("Selected phone is unavailable over ADB")
-    angle = await asyncio.to_thread(_camera_rotation, "adb", transport, facing)
-    angle = 180 if 90 <= angle < 270 else 0
-    # One virtual camera is enough; do not expose an internal second camera to Meet.
-    input_device = None
-    if input_device is None:
-        offset = rotation_offset
-        phone = await asyncio.create_subprocess_exec(
-            "scrcpy", "--serial", transport, "--video-source=camera", f"--camera-facing={facing}",
-            "--camera-size=1280x720", "--no-audio", f"--capture-orientation={angle}",
-            f"--angle={(offset - 90) % 360}", f"--v4l2-sink={device}", "--no-window",
-        )
-        try:
-            while phone.returncode is None:
-                try:
-                    await asyncio.wait_for(phone.wait(), timeout=0.5)
-                except TimeoutError:
-                    if rotation_offset != offset or selected_camera() != facing:
-                        break
-            if phone.returncode:
-                raise RuntimeError("Phone camera stream exited")
-        finally:
-            await stop(phone)
-        return
-    phone = await asyncio.create_subprocess_exec(
-        "scrcpy", "--serial", transport, "--video-source=camera", f"--camera-facing={facing}",
-        "--camera-size=1280x720", "--no-audio", f"--capture-orientation={angle}",
-        f"--v4l2-sink={input_device}", "--no-window",
-    )
-    converter = None
+    sensor_angle = await asyncio.to_thread(_camera_rotation, "adb", transport, facing)
+    offset = rotation_offset
+    angle = ((180 if 90 <= sensor_angle < 270 else 0) + offset - 90) % 360
+
+    # Pass the encoded stream through an anonymous pipe, with no recording on disk.
+    reader, writer = os.pipe()
+    phone = converter = None
     try:
-        # Wait until scrcpy has started writing before opening the capture side.
-        state = Path("/sys/class/video4linux") / Path(input_device).name / "state"
-        for _attempt in range(100):
-            if phone.returncode is not None:
-                raise RuntimeError("Phone camera stream exited")
-            if state.read_text().strip() == "capture":
-                break
-            await asyncio.sleep(0.1)
-        else:
-            raise RuntimeError("Phone camera input did not start")
-        while phone.returncode is None:
-            offset = rotation_offset
-            transforms = {0: "null", 90: "transpose=clock", 180: "hflip,vflip", 270: "transpose=cclock"}
-            video_filter = (
-                transforms[offset] + ",scale=1280:720:force_original_aspect_ratio=decrease:"
-                "force_divisible_by=2,pad=1280:720:(ow-iw)/2:(oh-ih)/2"
-            )
+        try:
             converter = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-nostdin", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay",
-                "-f", "v4l2", "-input_format", "yuv420p", "-video_size", "1280x720",
-                "-i", input_device, "-vf", video_filter, "-pix_fmt", "yuv420p",
-                "-f", "v4l2", device,
+                "ffmpeg", "-nostdin", "-loglevel", "error", "-probesize", "32",
+                "-analyzeduration", "0", "-flags", "low_delay", "-threads", "2",
+                "-filter_threads", "2", "-f", "matroska", "-i", "pipe:0", "-an",
+                "-vf", webcam_filter(angle, facing), "-pix_fmt", "yuv420p",
+                "-f", "v4l2", device, stdin=reader,
             )
-            try:
-                while converter.returncode is None and phone.returncode is None:
-                    try:
-                        await asyncio.wait_for(converter.wait(), timeout=0.5)
-                    except TimeoutError:
-                        if rotation_offset != offset:
-                            break
-                        new_angle = await asyncio.to_thread(_camera_rotation, "adb", transport, facing)
-                        new_angle = 180 if 90 <= new_angle < 270 else 0
-                        if new_angle != angle or selected_camera() != facing:
-                            return
-                if converter.returncode:
-                    raise RuntimeError("Full-frame converter exited")
-            finally:
-                await stop(converter)
-                converter = None
-        if phone.returncode:
-            raise RuntimeError("Phone camera stream exited")
+            phone = await asyncio.create_subprocess_exec(
+                "scrcpy", "--serial", transport, "--video-source=camera", f"--camera-facing={facing}",
+                "--camera-ar=sensor", "--max-size=1280", "--no-audio", "--no-window",
+                "--record-format=mkv", f"--record=/proc/self/fd/{writer}", pass_fds=(writer,),
+            )
+        finally:
+            os.close(reader)
+            os.close(writer)
+        while phone.returncode is None and converter.returncode is None:
+            await asyncio.sleep(0.2)
+            if rotation_offset != offset or selected_camera() != facing:
+                return
+        raise RuntimeError("Phone camera stream exited")
     finally:
+        if phone is not None:
+            await stop(phone)
         if converter is not None:
             await stop(converter)
-        await stop(phone)
 
 
 async def idle_frames(device: str) -> None:
     writer = await asyncio.create_subprocess_exec(
         "ffmpeg", "-loglevel", "error", "-re", "-f", "lavfi", "-i",
-        f"color=black:size={WIDTH}x{HEIGHT}:rate=15", "-pix_fmt", "yuv420p",
+        f"color=black:size={WIDTH}x{HEIGHT}:rate=30", "-pix_fmt", "yuv420p",
         "-f", "v4l2", device,
     )
     try:
@@ -182,11 +148,18 @@ async def publish_camera(device: str) -> None:
             dump = await asyncio.create_subprocess_exec("pw-dump", stdout=asyncio.subprocess.PIPE)
             output, _ = await dump.communicate()
             if dump.returncode == 0:
-                props = [entry.get("info", {}).get("props", {}) for entry in json.loads(output)]
-                if not any(
-                    item.get("media.class") == "Video/Source" and item.get("api.v4l2.path") == device
-                    for item in props
-                ):
+                sources = {}
+                for entry in json.loads(output):
+                    props = entry.get("info", {}).get("props", {})
+                    if props.get("media.class") == "Video/Source" and props.get("api.v4l2.path") == device:
+                        sources[entry["id"]] = props
+                fallback = [node_id for node_id, props in sources.items()
+                            if props.get("node.name") == "caelestia_phone_camera"]
+                if len(sources) > len(fallback):
+                    for node_id in fallback:
+                        destroy = await asyncio.create_subprocess_exec("pw-cli", "destroy", str(node_id))
+                        await destroy.wait()
+                elif not sources:
                     config = (
                         "{ factory.name = api.v4l2.source "
                         f"api.v4l2.path = {json.dumps(device)} "
@@ -209,7 +182,7 @@ async def serve(device: str) -> None:
         # format we actually write before advertising it to camera clients.
         for args in (
             ("-c", "keep_format=0"),
-            ("--set-fmt-video-out=width=1280,height=720,pixelformat=YU12",),
+            (f"--set-fmt-video-out=width={WIDTH},height={HEIGHT},pixelformat=YU12",),
             ("-c", "keep_format=1"),
         ):
             configure = await asyncio.create_subprocess_exec("v4l2-ctl", "-d", device, *args)
@@ -255,8 +228,6 @@ async def serve(device: str) -> None:
 
 
 if __name__ == "__main__":
-    import sys
-
     def rotate(amount: int) -> None:
         global rotation_offset
         rotation_offset = (rotation_offset + amount) % 360

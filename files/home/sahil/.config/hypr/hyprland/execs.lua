@@ -25,6 +25,9 @@ hl.on("hyprland.start", function()
     -- Forward bluetooth media commands to MPRIS
     hl.exec_cmd("mpris-proxy")
 
+    -- Preload Obsidian on a hidden workspace for quick launches.
+    hl.dispatch(hl.dsp.exec_cmd("/usr/bin/obsidian", { workspace = "special:obsidian-preload silent" }))
+
     -- Start shell (with dependency/Qt ABI guard)
     hl.exec_cmd("/home/sahil/.local/bin/caelestia-safe-start")
 end)
@@ -73,7 +76,6 @@ end
 hl.on("window.class", apply_resizer_rules)
 hl.on("window.title", apply_resizer_rules)
 hl.on("window.open", apply_resizer_rules)
-
 
 -- Tag shenanigans, there is no way to only detect when a window's tags change
 local lastTags = {}
