@@ -58,6 +58,7 @@
         "tray": {
             "background": false,
             "compact": false,
+            "hiddenIcons": ["sunbird", "zapfast", "com.discord.libdiscord"],
             "recolour": false
         },
         "workspaces": {

@@ -1,6 +1,6 @@
 # Sahil Caelestia Configs
 
-Snapshot updated 13 December 2026. Files under `files/` mirror their
+Snapshot updated 16 December 2026. Files under `files/` mirror their
 original paths. See [RESTORE.md](RESTORE.md) before copying settings back.
 The package lists record the installed versions.
 
@@ -20,3 +20,6 @@ snapshot. Some settings, paths, and symlinks are specific to this machine.
 
 The public snapshot excludes local application history, runtime state,
 machine-specific mount and phone settings, and locally installed CLI binaries.
+
+The [WayScriber setup](patches/wayscriber/README.md) includes Gaomon S620
+bindings, scribble-to-erase, rotation and screenshot selection.

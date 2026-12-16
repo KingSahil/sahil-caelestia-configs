@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index bf2f140..79b65a8 100644
+index bf2f140..c346e9c 100644
 --- a/README.md
 +++ b/README.md
 @@ -56,7 +56,7 @@ The v0.9.23+ prebuilt `wayscriber` packages require glibc 2.39 and GTK 4.12. See
@@ -31,11 +31,29 @@ index bf2f140..79b65a8 100644
  | Arrow | <kbd>Ctrl+Shift</kbd> + drag |
  | Triangle / parallelogram / rhombus / regular polygon | **Shape picker** in the top strip (bindable) |
  | Freeform polygon | **Shape picker**, then click vertices; <kbd>Enter</kbd> or double-click to finish |
+@@ -1120,6 +1120,7 @@ pick_screen_color = ["I"]
+ | Nudge selection | Arrow keys (large: <kbd>PageUp</kbd>/<kbd>PageDown</kbd>) |
+ | Move to edges | <kbd>Home</kbd>/<kbd>End</kbd> / <kbd>Ctrl+Home</kbd>/<kbd>Ctrl+End</kbd> |
+ | Select/move shapes | Hold <kbd>Alt</kbd> + drag |
++| Rotate hovered or selected lines, arrows, ink, rectangles, and polygons | Hold <kbd>Ctrl</kbd> + <kbd>Alt</kbd> and drag around the shape’s center |
+ | Select tool | <kbd>V</kbd> |
+ | Add to selection | <kbd>Shift</kbd> + click |
+ | Selection properties | <kbd>Ctrl+Alt+P</kbd> |
 diff --git a/config.example.toml b/config.example.toml
-index a9b33bf..b8862a8 100644
+index a9b33bf..18d7ff6 100644
 --- a/config.example.toml
 +++ b/config.example.toml
-@@ -1219,9 +1219,9 @@ undo_stack_limit = 100
+@@ -526,6 +526,9 @@ keep_light_overlays_on_all_outputs = false
+ # mode is unsupported is always shown.
+ show_light_mode_toasts = true
+ 
++# Show confirmations after successful capture, copy, or export.
++show_capture_success_feedback = true
++
+ # Request fullscreen for the GNOME fallback overlay. Disable if fullscreen appears opaque.
+ #xdg_fullscreen = false
+ 
+@@ -1219,9 +1222,9 @@ undo_stack_limit = 100
  # Freeform polygon is selectable from the toolbar picker but is not drag-bindable.
  drag_tool = "pen"
  shift_drag_tool = "line"
@@ -48,7 +66,7 @@ index a9b33bf..b8862a8 100644
  # Optional per-mouse-button drag mapping. These override the flat drag_tool
  # fields above when present. Right/middle default to their built-in behavior
 diff --git a/docs/CONFIG.md b/docs/CONFIG.md
-index 2a593e3..f401e19 100644
+index 2a593e3..050df6a 100644
 --- a/docs/CONFIG.md
 +++ b/docs/CONFIG.md
 @@ -294,9 +294,9 @@ undo_stack_limit = 100
@@ -72,7 +90,23 @@ index 2a593e3..f401e19 100644
  
  #### Font cycle
  
-@@ -1581,7 +1581,7 @@ top_controls = [
+@@ -1067,6 +1067,7 @@ keep_light_overlays_on_all_outputs = false
+ # Set to false to keep them out of screen recordings. The warning that light
+ # mode is unsupported is always shown.
+ show_light_mode_toasts = true
++show_capture_success_feedback = true
+ 
+ # Request fullscreen for the GNOME fallback overlay (disable if opaque)
+ #xdg_fullscreen = false
+@@ -1162,6 +1163,7 @@ to save it.
+ - **Light mode**: `force_in_light_mode = true` preserves the default behavior of enabling click highlights on light mode entry; set it to `false` to keep the current click highlight state
+ - **Context menu**: `ui.context_menu.enabled` toggles right-click / keyboard menus
+ - **Light overlays on other monitors**: `keep_light_overlays_on_all_outputs = true` keeps light-mode drawings visible on monitors the editor leaves (see [Keeping light-mode drawings on other monitors](#keeping-light-mode-drawings-on-other-monitors))
++- **Capture confirmations** use `show_capture_success_feedback = false` to hide successful save and copy notices. Failure warnings remain visible.
+ - **Light mode toasts**: `show_light_mode_toasts = false` hides the toasts light mode shows when it starts, stops, or switches between drawing and passthrough (see [Light Passthrough Mode](#light-passthrough-mode))
+ - **Output focus**: `multi_monitor_enabled` controls output-cycling shortcuts; `active_output_badge` shows the current monitor in the status bar once two or more outputs are connected (`active_output_badge_always = true` keeps it with a single output)
+ - **GNOME fallback**: `preferred_output` pins the xdg-shell overlay to a specific monitor; `xdg_fullscreen` requests fullscreen instead of maximized; `xdg_focus_loss_behavior` controls whether losing focus closes (`exit`) or keeps (`stay`) the overlay
+@@ -1581,7 +1583,7 @@ top_controls = [
  - **Automatic guidance**: `show_onboarding_hints` controls first-run cards, discovery tips, and shortcut coaching. Discovery and coaching tips offer **Got it** (permanently acknowledge that tip) and **Tip settings…** (acknowledge it, then open the Configurator at this setting); the toolbar-hidden recovery tip keeps **Show** as its primary control and offers the same settings route. Using the board picker, bottom-right zoom controls, or Canvas popover also acknowledges the matching tip. Clicking the message body dismisses a tip only for the current run; an unattended tip stops after three appearances. Set this option to `false` to disable all automatic tutorials on later overlay launches; the running overlay does not live-reload this Configurator change. **Replay Tour** (command palette, or the help overlay's footer) still runs the first-run cards on request, and capability, safety, and configuration warnings are unaffected. Completed profiles migrated from onboarding versions before v6 are not enrolled in the later status-bar, Canvas, and zoom tip series. If onboarding progress cannot be saved, automatic guidance is disabled for that run and an actionable persistence warning is shown.
  - **Shape size readout**: `show_shape_size_readout` controls the live rectangle and ellipse preview dimensions, measured in logical board pixels. With Shape Pen it names the shape that release will commit, such as "Triangle 120 × 90" or "Line 140", and stays hidden while the stroke is still ink. Ellipse values match the diameter that will be committed, so an odd drag span rounds down to the nearest even diameter. It defaults to `true` and is separate from `capture.region.show_size_readout`, which describes a region-capture selection.
  - **Capability warnings**: `show_capabilities_warning` independently controls compositor limitation warnings; disabling tutorials does not hide safety, configuration, or capability diagnostics.
@@ -81,18 +115,141 @@ index 2a593e3..f401e19 100644
  - **Offsets**: `top_offset` and `top_offset_y` are the authored default top-toolbar position. Dragging the strip saves its position as a runtime preference in `runtime-ui.toml` and leaves these untouched; editing one here again takes over from the saved drag.
  - **Force inline**: `force_inline` (or `WAYSCRIBER_FORCE_INLINE_TOOLBARS`) skips layer-shell toolbars.
  - **Stroke controls**: `stroke_controls` picks how the style pill shows pen smoothing and Shape Pen recognition sensitivity while the Pen, Marker, or Shape Pen is up. `"panel"` (the default) shows one **Pen feel ▾** chip; its tooltip summarizes the current levels (for example "Smoothing: Medium · Shape detection: Forgiving — click to adjust"), and clicking it opens a panel under the chip with a **Smoothing** level meter, the level's name, a live preview of the smoothing on a sample stroke, and a one-line description of the level, plus a **Shape detection** meter and description while Shape Pen is up. Values change live while the panel stays open; the chip, Escape, another key, or a click elsewhere closes it, and it closes with the other top-strip menus. `"meter"` shows inline level meters captioned **Smooth** and **Shapes**, and `"stepper"` shows the inline **Smooth** / **Detect** `− value +` steppers. Click a meter bar (in the pill or the panel) to set that level, or scroll over the meter to step one level. An unknown value is reported like any other invalid `[ui]` value, and `[ui]` then runs on its defaults. The style is read at startup; change it with **Stroke controls** on the configurator's Toolbar page or in this file.
+diff --git a/src/backend/wayland/backend/event_loop/capture.rs b/src/backend/wayland/backend/event_loop/capture.rs
+index b5081a7..6ebd473 100644
+--- a/src/backend/wayland/backend/event_loop/capture.rs
++++ b/src/backend/wayland/backend/event_loop/capture.rs
+@@ -574,28 +574,30 @@ fn handle_capture_results(state: &mut WaylandState) {
+                 );
+                 // Don't set should_exit - keep overlay open for fallback action
+             } else {
+-                // Send normal notification.
+-                let notification_body = if message_parts.is_empty() {
+-                    match result.operation {
+-                        ImageOperationKind::Screenshot => tr("Screenshot captured").to_string(),
+-                        ImageOperationKind::CanvasExport => tr("Canvas exported").to_string(),
+-                        ImageOperationKind::BoardPdfExport => tr("Board exported").to_string(),
+-                        ImageOperationKind::AllBoardsPdfExport => tr("Boards exported").to_string(),
+-                    }
+-                } else {
+-                    message_parts.join(" - ")
+-                };
+-
+                 state
+                     .input_state
+                     .set_capture_feedback(result.saved_path.as_deref(), result.copied_to_clipboard);
+ 
+-                notification::send_notification_async(
+-                    &state.tokio_handle,
+-                    result.operation.success_title().to_string(),
+-                    notification_body,
+-                    Some("camera-photo".to_string()),
+-                );
++                if state.config.ui.show_capture_success_feedback {
++                    let notification_body = if message_parts.is_empty() {
++                        match result.operation {
++                            ImageOperationKind::Screenshot => tr("Screenshot captured").to_string(),
++                            ImageOperationKind::CanvasExport => tr("Canvas exported").to_string(),
++                            ImageOperationKind::BoardPdfExport => tr("Board exported").to_string(),
++                            ImageOperationKind::AllBoardsPdfExport => {
++                                tr("Boards exported").to_string()
++                            }
++                        }
++                    } else {
++                        message_parts.join(" - ")
++                    };
++                    notification::send_notification_async(
++                        &state.tokio_handle,
++                        result.operation.success_title().to_string(),
++                        notification_body,
++                        Some("camera-photo".to_string()),
++                    );
++                }
+ 
+                 // Only exit on actual success (not clipboard failure)
+                 should_exit = exit_after_capture;
+diff --git a/src/backend/wayland/backend/event_loop/mod.rs b/src/backend/wayland/backend/event_loop/mod.rs
+index d315226..e0f7151 100644
+--- a/src/backend/wayland/backend/event_loop/mod.rs
++++ b/src/backend/wayland/backend/event_loop/mod.rs
+@@ -163,6 +163,19 @@ pub(super) fn run_event_loop(
+     state.flush_perf_summaries(Instant::now());
+     info!("Wayland backend exiting");
+ 
++    // Unmap before synchronous session compression. Keep the state and
++    // connection alive for clipboard completion and the final session save.
++    for surface in [state.toolbar.wl_surface(), state.surface.wl_surface()]
++        .into_iter()
++        .flatten()
++    {
++        surface.attach(None, 0, 0);
++        surface.commit();
++    }
++    if let Err(err) = conn.flush() {
++        warn!("Could not flush overlay removal before session save: {err}");
++    }
++
+     finalize_event_loop(
+         &mut loop_error,
+         || {
+diff --git a/src/backend/wayland/handlers/keyboard/mod.rs b/src/backend/wayland/handlers/keyboard/mod.rs
+index 16fc508..a824222 100644
+--- a/src/backend/wayland/handlers/keyboard/mod.rs
++++ b/src/backend/wayland/handlers/keyboard/mod.rs
+@@ -160,7 +160,11 @@ impl KeyboardHandler for WaylandState {
+             return;
+         }
+         let source = KeyPressSource::Seat(KeyboardId::of(keyboard));
++        let previous_tool = self.input_state.active_tool();
+         self.dispatch_key_press(keysym_to_key(event.keysym), source, conn, qh);
++        if self.focus.pointer_focused() && self.input_state.active_tool() != previous_tool {
++            self.update_pointer_cursor(self.toolbar_chrome.pointer_over_toolbar(), conn);
++        }
+     }
+ 
+     fn release_key(
+diff --git a/src/backend/wayland/handlers/keyboard/translate.rs b/src/backend/wayland/handlers/keyboard/translate.rs
+index 9176542..7faf433 100644
+--- a/src/backend/wayland/handlers/keyboard/translate.rs
++++ b/src/backend/wayland/handlers/keyboard/translate.rs
+@@ -35,6 +35,7 @@ pub(in crate::backend::wayland) fn keysym_to_key(keysym: Keysym) -> Key {
+         Keysym::F10 => Key::F10,
+         Keysym::F11 => Key::F11,
+         Keysym::F12 => Key::F12,
++        Keysym::F24 => Key::F24,
+         _ => keysym.key_char().map_or(Key::Unknown, Key::Char),
+     }
+ }
 diff --git a/src/backend/wayland/handlers/pointer/cursor.rs b/src/backend/wayland/handlers/pointer/cursor.rs
-index f4fdee4..db62172 100644
+index f4fdee4..00762fb 100644
 --- a/src/backend/wayland/handlers/pointer/cursor.rs
 +++ b/src/backend/wayland/handlers/pointer/cursor.rs
-@@ -348,6 +348,15 @@ impl WaylandState {
+@@ -179,6 +179,17 @@ impl WaylandState {
+         }
+ 
+         let icon = self.compute_cursor_icon(toolbar_hover);
++        if icon == CursorIcon::Crosshair
++            && !toolbar_hover
++            && !self.input_state.screen_modal_is_active()
++            && self.input_state.active_tool() == crate::input::Tool::Eraser
++        {
++            match self.pointer.apply_eraser_cursor(self.protocol.shm()) {
++                Ok(true) => return,
++                Ok(false) => {}
++                Err(error) => log::warn!("Failed to set the Wayland eraser cursor: {error}"),
++            }
++        }
+         self.pointer.apply_cursor_icon(conn, icon);
+     }
+ 
+@@ -348,6 +359,15 @@ impl WaylandState {
          }
  
          let (canvas_x, canvas_y) = self.input_state.canvas_pointer_position();
 +        if self.input_state.modifiers.alt
 +            && self
 +                .input_state
-+                .hit_test_at_with(self.render.text_measurer(), canvas_x, canvas_y)
++                .hit_alt_drag_target_with(self.render.text_measurer(), canvas_x, canvas_y)
 +                .is_some()
 +        {
 +            return CursorIcon::Grab;
@@ -101,6 +258,162 @@ index f4fdee4..db62172 100644
          match self
              .input_state
              .hit_idle_handle_with(self.render.text_measurer(), canvas_x, canvas_y)
+diff --git a/src/backend/wayland/handlers/tablet/tool.rs b/src/backend/wayland/handlers/tablet/tool.rs
+index f1a9fb4..af6ecbc 100644
+--- a/src/backend/wayland/handlers/tablet/tool.rs
++++ b/src/backend/wayland/handlers/tablet/tool.rs
+@@ -88,7 +88,7 @@ impl WaylandState {
+         let height = self.surface.height().min(i32::MAX as u32) as i32;
+         for pos in [previous, next].into_iter().flatten() {
+             if let Some(rect) = stylus_cursor_damage_rect(pos, width, height) {
+-                self.input_state.dirty_tracker.mark_rect(rect);
++                self.input_state.dirty_tracker.mark_screen_rect(rect);
+             } else if width <= 0 || height <= 0 {
+                 self.input_state.dirty_tracker.mark_full();
+             }
+@@ -170,6 +170,8 @@ impl WaylandState {
+         let tool_type = self.tablet.tool_types.get(&tool_id).copied();
+         debug!("Tablet proximity out: tool {tool_id:?}, type: {tool_type:?}");
+         self.commit_pending_stylus_frame();
++        self.input_state
++            .finish_rotation_drag(self.render.text_measurer());
+         self.cancel_region_selection_from(RegionInputSource::Stylus);
+         self.take_retired_stylus_contact();
+         let hover_cursor_pos = self.stylus_hover_cursor_pos();
+diff --git a/src/backend/wayland/state/canvas_layer.rs b/src/backend/wayland/state/canvas_layer.rs
+index b66a4a4..68ec1a1 100644
+--- a/src/backend/wayland/state/canvas_layer.rs
++++ b/src/backend/wayland/state/canvas_layer.rs
+@@ -18,7 +18,7 @@ use crate::draw::{
+     BlurRectParams, BoardPaper, Color, DrawnShape, EraserReplayContext, RenderCaches, RenderCtx,
+     Shape, ShapeId, TextMeasurer,
+ };
+-use crate::input::BoardBackground;
++use crate::input::{BoardBackground, DrawingState};
+ use crate::util::Rect;
+ 
+ use super::WaylandState;
+@@ -146,11 +146,21 @@ fn rects_intersect(a: Rect, b: Rect) -> bool {
+ }
+ 
+ impl WaylandState {
+-    /// True when committed canvas content may be served from the layer cache:
+-    /// a board pan transform without zoom or a frozen backdrop image (whose
+-    /// screen-anchored transforms make world-space baking unsound).
++    /// Serve committed content from the cache while viewing or panning a board.
++    /// Edits can invalidate it on every pointer event, so paint them directly
++    /// instead of rebuilding the larger offscreen layer and blitting it.
+     pub(in crate::backend::wayland) fn canvas_layer_cache_usable(&self) -> bool {
+-        self.canvas_transform_active() && !self.zoom.active && self.frozen.image().is_none()
++        self.canvas_transform_active()
++            && !matches!(
++                self.input_state.state,
++                DrawingState::MovingSelection { .. }
++                    | DrawingState::ResizingSelection { .. }
++                    | DrawingState::ResizingText { .. }
++                    | DrawingState::BendingArrow { .. }
++                    | DrawingState::AdjustingSpotlightMagnification { .. }
++            )
++            && !self.zoom.active
++            && self.frozen.image().is_none()
+     }
+ 
+     /// Ensures the layer cache covers the current view with current content,
+diff --git a/src/backend/wayland/state/pointer_runtime.rs b/src/backend/wayland/state/pointer_runtime.rs
+index 29b539d..f2df012 100644
+--- a/src/backend/wayland/state/pointer_runtime.rs
++++ b/src/backend/wayland/state/pointer_runtime.rs
+@@ -103,6 +103,7 @@ pub(in crate::backend::wayland) struct PointerRuntime {
+     active_touch_surface: Option<wl_surface::WlSurface>,
+     locked_pointer: Option<ZwpLockedPointerV1>,
+     current_pointer_shape: Option<CursorIcon>,
++    eraser_cursor_applied: bool,
+     relative_pointer: Option<ZwpRelativePointerV1>,
+     cursor_hidden: bool,
+     position: (i32, i32),
+@@ -121,6 +122,7 @@ impl PointerRuntime {
+             active_touch_surface: None,
+             locked_pointer: None,
+             current_pointer_shape: None,
++            eraser_cursor_applied: false,
+             relative_pointer: None,
+             cursor_hidden: false,
+             position: (0, 0),
+@@ -225,9 +227,58 @@ impl PointerRuntime {
+             return false;
+         }
+         self.current_pointer_shape = Some(icon);
++        self.eraser_cursor_applied = false;
+         true
+     }
+ 
++    pub(in crate::backend::wayland) fn apply_eraser_cursor(
++        &mut self,
++        shm: &smithay_client_toolkit::shm::Shm,
++    ) -> anyhow::Result<bool> {
++        use smithay_client_toolkit::shm::slot::SlotPool;
++        use wayland_client::protocol::wl_shm::Format;
++
++        if self.eraser_cursor_applied {
++            return Ok(true);
++        }
++        let Some(pointer) = self.themed_pointer.as_ref() else {
++            return Ok(false);
++        };
++        let Some(serial) = pointer
++            .pointer()
++            .data::<PointerData>()
++            .and_then(PointerData::latest_enter_serial)
++        else {
++            return Ok(false);
++        };
++
++        const SIZE: i32 = 24;
++        let mut image = cairo::ImageSurface::create(cairo::Format::ARgb32, SIZE, SIZE)?;
++        {
++            let ctx = cairo::Context::new(&image)?;
++            ctx.set_source_rgba(0.0, 0.0, 0.0, 0.9);
++            crate::toolbar_icons::draw_icon_eraser(&ctx, 1.0, 1.0, f64::from(SIZE));
++            ctx.set_source_rgb(1.0, 1.0, 1.0);
++            crate::toolbar_icons::draw_icon_eraser(&ctx, 0.0, 0.0, f64::from(SIZE));
++        }
++        let stride = image.stride();
++        let pixels = image.data()?;
++        let mut pool = SlotPool::new(pixels.len(), shm)?;
++        let (buffer, canvas) = pool.create_buffer(SIZE, SIZE, stride, Format::Argb8888)?;
++        canvas.copy_from_slice(&pixels);
++
++        let surface = pointer.surface();
++        surface.set_buffer_scale(1);
++        buffer.attach_to(surface)?;
++        surface.damage(0, 0, SIZE, SIZE);
++        surface.commit();
++        pointer.pointer().set_cursor(serial, Some(surface), 8, 19);
++        self.current_pointer_shape = None;
++        self.cursor_hidden = false;
++        self.eraser_cursor_applied = true;
++        Ok(true)
++    }
++
+     pub(in crate::backend::wayland) fn hide_cursor(&mut self) -> bool {
+         if self.cursor_hidden {
+             return false;
+@@ -450,6 +501,7 @@ impl PointerRuntime {
+ 
+     fn reset_cursor_cache(&mut self) {
+         self.current_pointer_shape = None;
++        self.eraser_cursor_applied = false;
+         self.cursor_hidden = false;
+     }
+ 
+@@ -459,6 +511,7 @@ impl PointerRuntime {
+         }
+         self.cursor_hidden = true;
+         self.current_pointer_shape = None;
++        self.eraser_cursor_applied = false;
+         true
+     }
+ }
 diff --git a/src/backend/wayland/state/render/canvas/mod.rs b/src/backend/wayland/state/render/canvas/mod.rs
 index 32a40d1..72bc3f5 100644
 --- a/src/backend/wayland/state/render/canvas/mod.rs
@@ -129,20 +442,172 @@ index 32a40d1..72bc3f5 100644
                  damage_world,
                  text_halo_enabled,
              ),
+diff --git a/src/backend/wayland/state/render/canvas/overlays.rs b/src/backend/wayland/state/render/canvas/overlays.rs
+index 6076a68..f79eaf7 100644
+--- a/src/backend/wayland/state/render/canvas/overlays.rs
++++ b/src/backend/wayland/state/render/canvas/overlays.rs
+@@ -6,6 +6,10 @@ use std::collections::HashSet;
+ 
+ impl WaylandState {
+     pub(super) fn render_selection_overlays(&mut self, ctx: &cairo::Context) {
++        if self.input_state.selection_rotation_active() {
++            return;
++        }
++
+         // Use cached HashSet from selection state to avoid allocation every render
+         let has_selection = if let Some(selected) = self.input_state.selected_shape_ids_set() {
+             let frame = self.input_state.boards.active_frame();
+diff --git a/src/backend/wayland/state/render/plan.rs b/src/backend/wayland/state/render/plan.rs
+index 9637255..946c768 100644
+--- a/src/backend/wayland/state/render/plan.rs
++++ b/src/backend/wayland/state/render/plan.rs
+@@ -121,7 +121,21 @@ pub(super) fn plan_frame(prepared: PreparedFrame) -> FramePlan {
+         text_halo_enabled: inputs.text_halo_enabled,
+         layer_cache_eligible: inputs.layer_cache_usable && !inputs.capture_picker_active,
+     };
+-    let world = if canvas.transform_active {
++    let world = if canvas.transform_active
++        && canvas.zoom_scale.is_none()
++        && prepared.full_damage_reason.is_none()
++    {
++        let (x, y) = (canvas.origin.0 as i32, canvas.origin.1 as i32);
++        prepared
++            .damage_screen
++            .iter()
++            .map(|rect| Rect {
++                x: rect.x.saturating_add(x),
++                y: rect.y.saturating_add(y),
++                ..*rect
++            })
++            .collect()
++    } else if canvas.transform_active {
+         let zoom = canvas.zoom_scale.unwrap_or(1.0).max(f64::MIN_POSITIVE);
+         let view_width = (f64::from(prepared.geometry.width) / zoom).ceil() as i32;
+         let view_height = (f64::from(prepared.geometry.height) / zoom).ceil() as i32;
+diff --git a/src/backend/wayland/state/render/plan/tests.rs b/src/backend/wayland/state/render/plan/tests.rs
+index e8a8639..0363bc8 100644
+--- a/src/backend/wayland/state/render/plan/tests.rs
++++ b/src/backend/wayland/state/render/plan/tests.rs
+@@ -41,15 +41,18 @@ fn untransformed_damage_preserves_screen_regions_and_scales_only_buffer_regions(
+ }
+ 
+ #[test]
+-fn pan_uses_world_viewport_while_compositor_damage_stays_in_screen_space() {
++fn partial_damage_on_panned_board_translates_only_canvas_replay_bounds() {
+     let mut input = prepared();
+     input.canvas.transform_active = true;
+-    input.canvas.origin = (-12.25, 8.75);
++    input.canvas.origin = (-12.0, 8.0);
+     let plan = plan_frame(input);
+-    assert_eq!(plan.damage.world, vec![rect(-13, 8, 101, 79)]);
++    assert_eq!(
++        plan.damage.world,
++        vec![rect(-9, 15, 11, 13), rect(58, 58, 9, 8)]
++    );
+     assert_eq!(plan.damage.screen[0], rect(3, 7, 11, 13));
+     assert_eq!(plan.damage.buffer[0], rect(6, 14, 22, 26));
+-    assert_eq!(plan.canvas.origin, (-12.25, 8.75));
++    assert_eq!(plan.canvas.origin, (-12.0, 8.0));
+ }
+ 
+ #[test]
+@@ -89,10 +92,11 @@ fn empty_damage_is_not_replaced_or_given_a_new_full_damage_reason() {
+ }
+ 
+ #[test]
+-fn transformed_world_viewport_does_not_depend_on_screen_damage() {
++fn full_transformed_world_viewport_does_not_depend_on_screen_damage() {
+     let mut input = prepared();
+     input.damage_screen.clear();
+     input.canvas.transform_active = true;
++    input.full_damage_reason = Some(FullDamageReason::BoardPan);
+     let plan = plan_frame(input);
+     assert_eq!(plan.damage.world, vec![rect(0, 0, 101, 79)]);
+     assert!(plan.damage.screen.is_empty());
+diff --git a/src/backend/wayland/state/render/prepare.rs b/src/backend/wayland/state/render/prepare.rs
+index 00cc76e..6a68c88 100644
+--- a/src/backend/wayland/state/render/prepare.rs
++++ b/src/backend/wayland/state/render/prepare.rs
+@@ -1,4 +1,5 @@
+ use crate::draw::DirtyFullReason;
++use crate::input::DrawingState;
+ use crate::util::Rect;
+ 
+ use super::super::WaylandState;
+@@ -109,7 +110,8 @@ impl WaylandState {
+                 origin: self.canvas_view_origin(),
+                 zoom_scale: self.zoom.active.then_some(self.zoom.scale),
+                 text_halo_enabled: self.config.drawing.text_halo_enabled,
+-                layer_cache_usable: self.canvas_layer_cache_usable(),
++                layer_cache_usable: self.pointer.board_pan_active()
++                    && self.canvas_layer_cache_usable(),
+             },
+             damage_screen,
+             full_damage_reason,
+@@ -142,6 +144,7 @@ impl WaylandState {
+     ) -> PerfDamageDiagnostics {
+         let logical_width = geometry.width.min(i32::MAX as u32) as i32;
+         let logical_height = geometry.height.min(i32::MAX as u32) as i32;
++        let screen_damage_only = self.input_state.dirty_tracker.has_only_screen_regions();
+         let input_damage_report = self.input_state.take_dirty_region_report();
+         let input_damage = input_damage_report.regions;
+         let input_full_reason = input_full_damage_reason(input_damage_report.full_reason);
+@@ -201,7 +204,10 @@ impl WaylandState {
+             .with_blocked_feedback(animation.blocked_feedback);
+         let ui_effect_damage =
+             self.collect_ui_effect_damage(ui_effects, geometry.width, geometry.height);
+-        if let Some(reason) = self.render_force_full_damage_reason().or(input_full_reason) {
++        if let Some(reason) = self
++            .render_force_full_damage_reason(screen_damage_only)
++            .or(input_full_reason)
++        {
+             self.buffer_damage.mark_all_full(reason);
+         } else {
+             self.buffer_damage.add_regions(input_damage);
+@@ -210,10 +216,16 @@ impl WaylandState {
+         diagnostics
+     }
+ 
+-    fn render_force_full_damage_reason(&self) -> Option<FullDamageReason> {
++    fn render_force_full_damage_reason(
++        &self,
++        screen_damage_only: bool,
++    ) -> Option<FullDamageReason> {
+         if self.zoom.active {
+             Some(FullDamageReason::Zoom)
+-        } else if self.canvas_transform_active() {
++        } else if self.canvas_transform_active()
++            && !screen_damage_only
++            && !matches!(self.input_state.state, DrawingState::MovingSelection { .. })
++        {
+             Some(FullDamageReason::BoardPan)
+         } else if self
+             .spotlight
 diff --git a/src/backend/wayland/state/render/ui.rs b/src/backend/wayland/state/render/ui.rs
-index 3f5fc90..feb6a4e 100644
+index 3f5fc90..b21254d 100644
 --- a/src/backend/wayland/state/render/ui.rs
 +++ b/src/backend/wayland/state/render/ui.rs
-@@ -86,7 +86,8 @@ impl WaylandState {
+@@ -86,15 +86,16 @@ impl WaylandState {
          if !capture_picker {
              self.render_shape_measure_badge(ctx, width, height);
          }
 -        if let Some((cursor_x, cursor_y)) = self.stylus_hover_cursor_position()
++        let tool = self.input_state.active_tool();
 +        if self.input_state.ui_visibility.show_tool_preview
 +            && let Some((cursor_x, cursor_y)) = self.stylus_hover_cursor_position()
              && !capture_picker
              && !self.cursor_blocked_by_toolbar()
          {
+             draw_stylus_hover_cursor(
+                 ctx,
+-                self.input_state.active_tool(),
+-                self.input_state
+-                    .color_for_tool(self.input_state.active_tool()),
++                tool,
++                self.input_state.color_for_tool(tool),
+                 cursor_x,
+                 cursor_y,
+             );
 diff --git a/src/config/tests/validate.rs b/src/config/tests/validate.rs
 index c99b0a1..990db39 100644
 --- a/src/config/tests/validate.rs
@@ -181,6 +646,40 @@ index 148c304..19dd383 100644
  }
  
  fn default_button_behavior_drag_tool() -> DragTool {
+diff --git a/src/config/types/ui.rs b/src/config/types/ui.rs
+index d584dc3..46a959a 100644
+--- a/src/config/types/ui.rs
++++ b/src/config/types/ui.rs
+@@ -157,6 +157,10 @@ pub struct UiConfig {
+     #[serde(default = "default_show_light_mode_toasts")]
+     pub show_light_mode_toasts: bool,
+ 
++    /// Show confirmation toasts and desktop notifications for successful captures.
++    #[serde(default = "default_show_capture_success_feedback")]
++    pub show_capture_success_feedback: bool,
++
+     /// Show active output identity in the status bar. It appears only while
+     /// two or more outputs are connected, unless `active_output_badge_always`
+     /// is set.
+@@ -236,6 +240,7 @@ impl Default for UiConfig {
+             multi_monitor_enabled: default_multi_monitor_enabled(),
+             keep_light_overlays_on_all_outputs: false,
+             show_light_mode_toasts: default_show_light_mode_toasts(),
++            show_capture_success_feedback: default_show_capture_success_feedback(),
+             active_output_badge: default_active_output_badge(),
+             active_output_badge_always: false,
+             command_palette_toast_duration_ms: default_command_palette_toast_duration_ms(),
+@@ -374,6 +379,10 @@ fn default_show_light_mode_toasts() -> bool {
+     true
+ }
+ 
++fn default_show_capture_success_feedback() -> bool {
++    true
++}
++
+ fn default_active_output_badge() -> bool {
+     true
+ }
 diff --git a/src/domain/tool.rs b/src/domain/tool.rs
 index 60ad78f..03e5b0e 100644
 --- a/src/domain/tool.rs
@@ -194,6 +693,167 @@ index 60ad78f..03e5b0e 100644
      Rect,
      /// Ellipse/circle outline - from center outward (Tab)
      Ellipse,
+diff --git a/src/draw/dirty.rs b/src/draw/dirty.rs
+index 59f41e8..6fe13c1 100644
+--- a/src/draw/dirty.rs
++++ b/src/draw/dirty.rs
+@@ -25,6 +25,7 @@ pub struct DirtyRegionReport {
+ #[derive(Debug, Clone)]
+ pub struct DirtyTracker {
+     regions: Vec<Rect>,
++    has_unmapped_regions: bool,
+     force_full: bool,
+     force_full_reason: Option<DirtyFullReason>,
+ }
+@@ -41,6 +42,7 @@ impl DirtyTracker {
+     pub fn new() -> Self {
+         Self {
+             regions: Vec::with_capacity(8), // Typical frame has 4-8 dirty regions
++            has_unmapped_regions: false,
+             force_full: false,
+             force_full_reason: None,
+         }
+@@ -63,10 +65,21 @@ impl DirtyTracker {
+ 
+     /// Adds a dirty rectangle if the tracker is not already full.
+     pub fn mark_rect(&mut self, rect: Rect) {
+-        if !rect.is_valid() || self.force_full {
+-            return;
++        if rect.is_valid() && !self.force_full {
++            self.has_unmapped_regions = true;
++            self.regions.push(rect);
+         }
+-        self.regions.push(rect);
++    }
++
++    /// Records bounds already mapped to the overlay's screen coordinates.
++    pub(crate) fn mark_screen_rect(&mut self, rect: Rect) {
++        if rect.is_valid() && !self.force_full {
++            self.regions.push(rect);
++        }
++    }
++
++    pub(crate) fn has_only_screen_regions(&self) -> bool {
++        !self.force_full && !self.has_unmapped_regions && !self.regions.is_empty()
+     }
+ 
+     /// Adds a dirty rectangle when present.
+@@ -100,6 +113,7 @@ impl DirtyTracker {
+     }
+ 
+     pub fn take_region_report(&mut self, width: i32, height: i32) -> DirtyRegionReport {
++        self.has_unmapped_regions = false;
+         if self.force_full {
+             self.force_full = false;
+             let full_reason = self.force_full_reason.take();
+@@ -133,6 +147,23 @@ mod tests {
+     use super::*;
+     use crate::draw::{Color, Shape};
+ 
++    #[test]
++    fn mapped_damage_is_only_safe_until_mixed_with_unmapped_damage() {
++        let mut tracker = DirtyTracker::new();
++        let rect = Rect::new(1, 2, 3, 4).unwrap();
++
++        tracker.mark_screen_rect(rect);
++        assert!(tracker.has_only_screen_regions());
++        tracker.mark_rect(rect);
++        assert!(!tracker.has_only_screen_regions());
++        let _ = tracker.take_region_report(100, 100);
++
++        tracker.mark_screen_rect(rect);
++        assert!(tracker.has_only_screen_regions());
++        tracker.mark_full();
++        assert!(!tracker.has_only_screen_regions());
++    }
++
+     #[test]
+     fn mark_shape_records_rectangles() {
+         let mut tracker = DirtyTracker::new();
+diff --git a/src/draw/shape/transform.rs b/src/draw/shape/transform.rs
+index a745f37..ca729e2 100644
+--- a/src/draw/shape/transform.rs
++++ b/src/draw/shape/transform.rs
+@@ -3,6 +3,7 @@
+ use crate::util;
+ 
+ use super::Shape;
++use super::polygon::PolygonKind;
+ 
+ impl Shape {
+     /// Limits movement so every translated integer coordinate stays representable.
+@@ -121,6 +122,71 @@ impl Shape {
+         }
+     }
+ 
++    /// Rotates geometry around a canvas point. Positive angles turn clockwise on screen.
++    pub(crate) fn rotate(&mut self, center: (f64, f64), radians: f64) -> bool {
++        let (sin, cos) = radians.sin_cos();
++        let (cx, cy) = center;
++        let rotate = |x: f64, y: f64| {
++            let dx = x - cx;
++            let dy = y - cy;
++            (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
++        };
++        let rotate_integer = |x: i32, y: i32| {
++            let (x, y) = rotate(f64::from(x), f64::from(y));
++            (x.round() as i32, y.round() as i32)
++        };
++
++        match self {
++            Shape::Line { x1, y1, x2, y2, .. } | Shape::Arrow { x1, y1, x2, y2, .. } => {
++                (*x1, *y1) = rotate_integer(*x1, *y1);
++                (*x2, *y2) = rotate_integer(*x2, *y2);
++            }
++            Shape::Freehand { points, .. } | Shape::MarkerStroke { points, .. } => {
++                for point in points {
++                    *point = rotate(point.0, point.1);
++                }
++            }
++            Shape::FreehandPressure { points, .. } => {
++                for (x, y, _) in points {
++                    (*x, *y) = rotate(*x, *y);
++                }
++            }
++            Shape::Polygon { points, .. } => {
++                for (x, y) in points {
++                    (*x, *y) = rotate_integer(*x, *y);
++                }
++            }
++            Shape::Rect {
++                x,
++                y,
++                w,
++                h,
++                fill,
++                fill_color,
++                color,
++                thick,
++            } => {
++                let (left, top) = (*x, *y);
++                let (right, bottom) = (left.saturating_add(*w), top.saturating_add(*h));
++                let points = [(left, top), (right, top), (right, bottom), (left, bottom)]
++                    .into_iter()
++                    .map(|(x, y)| rotate_integer(x, y))
++                    .collect();
++                *self = Shape::Polygon {
++                    kind: PolygonKind::Freeform,
++                    points,
++                    fill: *fill,
++                    fill_color: *fill_color,
++                    color: *color,
++                    thick: *thick,
++                };
++            }
++            _ => return false,
++        }
++
++        true
++    }
++
+     pub(crate) fn scaled(&self, scale_x: f64, scale_y: f64, anchor_x: f64, anchor_y: f64) -> Shape {
+         match self {
+             Shape::Rect {
 diff --git a/src/draw/shape/types.rs b/src/draw/shape/types.rs
 index 006007b..36c5423 100644
 --- a/src/draw/shape/types.rs
@@ -207,6 +867,19 @@ index 006007b..36c5423 100644
      Rect {
          /// Top-left X coordinate
          x: i32,
+diff --git a/src/input/events.rs b/src/input/events.rs
+index ae6befa..9125950 100644
+--- a/src/input/events.rs
++++ b/src/input/events.rs
+@@ -71,6 +71,8 @@ pub enum Key {
+     F11,
+     /// F12 function key (toggle status bar)
+     F12,
++    /// Function key used by the local tablet express button.
++    F24,
+     /// Unmapped or unrecognized key
+     Unknown,
+ }
 diff --git a/src/input/modifiers.rs b/src/input/modifiers.rs
 index f19c935..bdaf932 100644
 --- a/src/input/modifiers.rs
@@ -306,6 +979,556 @@ index 379cb46..8cb6382 100644
          );
          assert_eq!(state.active_tool(), base_tool);
          assert!(state.take_dirty_regions().is_empty());
+diff --git a/src/input/state/core/base/types.rs b/src/input/state/core/base/types.rs
+index df5cb41..8aa8665 100644
+--- a/src/input/state/core/base/types.rs
++++ b/src/input/state/core/base/types.rs
+@@ -40,6 +40,8 @@ pub struct SelectionGrab {
+     /// Set once the pointer leaves the click radius; the gesture stays a drag
+     /// even if the pointer comes back.
+     pub dragged: bool,
++    /// Alt-drag moves briefly without leaving the shape selected on drop.
++    pub(crate) clear_on_drop: bool,
+ }
+ 
+ impl SelectionGrab {
+@@ -50,6 +52,7 @@ impl SelectionGrab {
+             x,
+             y,
+             dragged: false,
++            clear_on_drop: false,
+         }
+     }
+ 
+diff --git a/src/input/state/core/base/ui_visibility.rs b/src/input/state/core/base/ui_visibility.rs
+index 949d483..a7f6f90 100644
+--- a/src/input/state/core/base/ui_visibility.rs
++++ b/src/input/state/core/base/ui_visibility.rs
+@@ -26,6 +26,7 @@ pub struct UiVisibility {
+     pub show_preset_toasts: bool,
+     /// Show Light Mode enter, exit, and drawing/passthrough switch toasts.
+     pub show_light_mode_toasts: bool,
++    pub show_capture_success_feedback: bool,
+     pub idle_fade: bool,
+     pub show_tool_preview: bool,
+     pub show_more_colors: bool,
+@@ -65,6 +66,7 @@ impl From<&UiConfig> for UiVisibility {
+             show_marker_opacity_section: toolbar.show_marker_opacity_section,
+             show_preset_toasts: toolbar.show_preset_toasts,
+             show_light_mode_toasts: config.show_light_mode_toasts,
++            show_capture_success_feedback: config.show_capture_success_feedback,
+             idle_fade: toolbar.idle_fade,
+             show_tool_preview: toolbar.show_tool_preview,
+             show_more_colors: toolbar.show_more_colors,
+diff --git a/src/input/state/core/dirty.rs b/src/input/state/core/dirty.rs
+index 6cc97a9..a241a3e 100644
+--- a/src/input/state/core/dirty.rs
++++ b/src/input/state/core/dirty.rs
+@@ -26,7 +26,7 @@ impl InputState {
+     /// Clears any cached provisional shape bounds and marks their damage region.
+     pub(crate) fn clear_provisional_dirty(&mut self) {
+         if let Some(prev) = self.pointer.take_provisional_bounds() {
+-            self.dirty_tracker.mark_rect(prev);
++            self.mark_canvas_damage(prev);
+         }
+     }
+ 
+@@ -47,7 +47,7 @@ impl InputState {
+                 self.compute_append_only_provisional_damage()
+         {
+             for region in append_regions {
+-                self.dirty_tracker.mark_rect(region);
++                self.mark_canvas_damage(region);
+             }
+             self.pointer.union_provisional_bounds(append_bounds);
+             return;
+@@ -59,11 +59,11 @@ impl InputState {
+         if new_bounds != previous
+             && let Some(prev) = previous
+         {
+-            self.dirty_tracker.mark_rect(prev);
++            self.mark_canvas_damage(prev);
+         }
+ 
+         if let Some(bounds) = new_bounds {
+-            self.dirty_tracker.mark_rect(bounds);
++            self.mark_canvas_damage(bounds);
+         }
+         self.pointer.replace_provisional_bounds(new_bounds);
+     }
+@@ -75,11 +75,20 @@ impl InputState {
+     pub(crate) fn mark_current_provisional_dirty_full_with(&mut self, measurer: &TextMeasurer) {
+         let (current_x, current_y) = self.pointer.canvas();
+         if let Some(bounds) = self.compute_provisional_bounds(measurer, current_x, current_y) {
+-            self.dirty_tracker.mark_rect(bounds);
++            self.mark_canvas_damage(bounds);
+             self.pointer.union_provisional_bounds(bounds);
+         }
+     }
+ 
++    /// Maps canvas bounds before adding them to the screen's damage tracker.
++    pub(crate) fn mark_canvas_damage(&mut self, bounds: Rect) {
++        if let Some(screen_rect) = self.screen_rect_for_canvas(bounds) {
++            self.dirty_tracker.mark_screen_rect(screen_rect);
++        } else {
++            self.dirty_tracker.mark_full();
++        }
++    }
++
+     fn compute_provisional_bounds(
+         &self,
+         measurer: &TextMeasurer,
+diff --git a/src/input/state/core/history.rs b/src/input/state/core/history.rs
+index e20df61..3c10759 100644
+--- a/src/input/state/core/history.rs
++++ b/src/input/state/core/history.rs
+@@ -1,6 +1,7 @@
+ use super::base::InputState;
+ use crate::draw::frame::UndoAction;
+ use crate::draw::{Frame, TextMeasurer};
++use crate::util::Rect;
+ 
+ impl InputState {
+     /// Applies side effects after an undoable action mutates the frame.
+@@ -51,7 +52,7 @@ impl InputState {
+         match action {
+             UndoAction::Create { shapes } | UndoAction::Delete { shapes } => {
+                 for (_, shape) in shapes {
+-                    self.dirty_tracker.mark_shape_with(&shape.shape, measurer);
++                    self.mark_history_bounds(shape.shape.bounding_box_with(measurer));
+                 }
+             }
+             UndoAction::Modify {
+@@ -60,8 +61,8 @@ impl InputState {
+                 shape_id,
+                 ..
+             } => {
+-                self.dirty_tracker.mark_shape_with(&before.shape, measurer);
+-                self.dirty_tracker.mark_shape_with(&after.shape, measurer);
++                self.mark_history_bounds(before.shape.bounding_box_with(measurer));
++                self.mark_history_bounds(after.shape.bounding_box_with(measurer));
+                 self.invalidate_hit_cache_for_with(measurer, *shape_id);
+             }
+             UndoAction::ModifyImageBounds {
+@@ -69,13 +70,13 @@ impl InputState {
+                 before,
+                 after,
+             } => {
+-                self.dirty_tracker.mark_optional_rect(before.bounding_box());
+-                self.dirty_tracker.mark_optional_rect(after.bounding_box());
++                self.mark_history_bounds(before.bounding_box());
++                self.mark_history_bounds(after.bounding_box());
+                 self.invalidate_hit_cache_for_with(measurer, *shape_id);
+             }
+             UndoAction::Reorder { shape_id, .. } => {
+                 if let Some(shape) = self.boards.active_frame().shape(*shape_id) {
+-                    self.dirty_tracker.mark_shape_with(&shape.shape, measurer);
++                    self.mark_history_bounds(shape.shape.bounding_box_with(measurer));
+                     self.invalidate_hit_cache_for_with(measurer, *shape_id);
+                 }
+             }
+@@ -87,6 +88,14 @@ impl InputState {
+         }
+     }
+ 
++    fn mark_history_bounds(&mut self, bounds: Option<Rect>) {
++        if bounds.is_some() {
++            self.mark_selection_dirty_region(bounds);
++        } else {
++            self.dirty_tracker.mark_full();
++        }
++    }
++
+     fn invalidate_hit_cache_from_action(&mut self, measurer: &TextMeasurer, action: &UndoAction) {
+         match action {
+             UndoAction::Create { shapes } | UndoAction::Delete { shapes } => {
+@@ -143,6 +152,48 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn undo_and_redo_on_a_panned_board_track_screen_damage() {
++        let mut state = make_state();
++        state.switch_board(crate::input::BOARD_ID_BLACKBOARD);
++        state.boards.active_frame_mut().set_view_offset(-62, 905);
++        let frame = state.boards.active_frame_mut();
++        let id = frame.add_shape(rect(40, 930));
++        let shape = frame
++            .shape(id)
++            .expect("test shape was just created")
++            .clone();
++        frame.push_undo_action(
++            UndoAction::Create {
++                shapes: vec![(0, shape)],
++            },
++            100,
++        );
++        let _ = state.take_dirty_regions();
++        let measurer = TextMeasurer::default();
++
++        for (step, exists) in [
++            (
++                Frame::undo_last as fn(&mut Frame) -> Option<UndoAction>,
++                false,
++            ),
++            (Frame::redo_last, true),
++        ] {
++            assert!(state.step_history_with(&measurer, step));
++            assert_eq!(state.boards.active_frame().shape(id).is_some(), exists);
++            assert!(state.dirty_tracker.has_only_screen_regions());
++            let damage = state.take_dirty_region_report();
++            assert_eq!(damage.full_reason, None);
++            assert!(damage.regions.iter().any(|rect| rect.contains(107, 30)));
++            assert!(
++                damage
++                    .regions
++                    .iter()
++                    .all(|rect| rect.width < 100 && rect.height < 60)
++            );
++        }
++    }
++
+     #[test]
+     fn apply_action_side_effects_clears_selection_and_sets_redraw_flags() {
+         let mut state = make_state();
+diff --git a/src/input/state/core/index.rs b/src/input/state/core/index.rs
+index 05c11b7..1bec6f6 100644
+--- a/src/input/state/core/index.rs
++++ b/src/input/state/core/index.rs
+@@ -135,6 +135,30 @@ impl InputState {
+         self.hit_test_at_with(&measurer, x, y)
+     }
+ 
++    /// Resolves an Alt grab against the selection box as well as painted shapes.
++    pub(crate) fn hit_alt_drag_target_with(
++        &mut self,
++        measurer: &TextMeasurer,
++        x: i32,
++        y: i32,
++    ) -> Option<ShapeId> {
++        let hit = self.hit_test_at_with(measurer, x, y);
++        if hit.is_some_and(|id| self.selected_shape_ids().contains(&id))
++            || (self.modifiers.shift && hit.is_some())
++        {
++            return hit;
++        }
++
++        if self
++            .selection_bounds_with(measurer)
++            .is_some_and(|bounds| bounds.contains(x, y))
++        {
++            return self.selected_shape_ids().first().copied();
++        }
++
++        hit
++    }
++
+     /// Finds the topmost shape using the supplied canonical text measurements.
+     pub fn hit_test_at_with(&mut self, measurer: &TextMeasurer, x: i32, y: i32) -> Option<ShapeId> {
+         let guard = self.active_frame_order_guard();
+diff --git a/src/input/state/core/pointer.rs b/src/input/state/core/pointer.rs
+index 817d9db..f66ea61 100644
+--- a/src/input/state/core/pointer.rs
++++ b/src/input/state/core/pointer.rs
+@@ -13,6 +13,7 @@ pub(in crate::input::state) struct PointerTracking {
+     seen: bool,
+     menu_hover_recalc_pending: bool,
+     last_draw_activity: Instant,
++    stroke_started: Instant,
+     provisional_bounds: Option<Rect>,
+     live_shape: LiveShapeMemo,
+     /// Whether the last damaged Shape Pen preview showed a recognized shape
+@@ -28,6 +29,7 @@ impl Default for PointerTracking {
+             seen: false,
+             menu_hover_recalc_pending: false,
+             last_draw_activity: Instant::now(),
++            stroke_started: Instant::now(),
+             provisional_bounds: None,
+             live_shape: LiveShapeMemo::default(),
+             live_shape_previewed_shape: false,
+@@ -103,7 +105,12 @@ impl PointerTracking {
+     }
+ 
+     /// Forget the previous stroke's Shape Pen preview.
++    pub(in crate::input::state) fn stroke_seconds(&self) -> f64 {
++        self.stroke_started.elapsed().as_secs_f64()
++    }
++
+     pub(in crate::input::state) fn begin_stroke_preview(&mut self) {
++        self.stroke_started = Instant::now();
+         self.live_shape = LiveShapeMemo::default();
+         self.live_shape_previewed_shape = false;
+     }
+diff --git a/src/input/state/core/selection.rs b/src/input/state/core/selection.rs
+index ddef539..d59d457 100644
+--- a/src/input/state/core/selection.rs
++++ b/src/input/state/core/selection.rs
+@@ -4,6 +4,7 @@ pub(in crate::input::state::core) use clipboard::SelectionClipboard;
+ pub(crate) use clipboard::{ClipboardFallbackSaveRequest, LocalSelectionContext};
+ 
+ use super::base::{InputState, SelectionAxis};
++use crate::draw::frame::ShapeSnapshot;
+ use crate::draw::{ShapeId, TextMeasurer};
+ use crate::util::Rect;
+ use std::collections::HashSet;
+@@ -37,11 +38,21 @@ pub(in crate::input::state::core) struct PolygonClickState {
+     at: Instant,
+ }
+ 
++#[derive(Debug, Clone)]
++pub(in crate::input::state) struct RotationDrag {
++    pub snapshots: Vec<(ShapeId, ShapeSnapshot)>,
++    pub center: (f64, f64),
++    pub start_angle: Option<f64>,
++    pub board: String,
++    pub page_generation: u64,
++}
++
+ /// Selection membership plus interaction memory shared by selection and polygon input.
+ #[derive(Debug, Clone, Default)]
+ pub(in crate::input::state) struct SelectionInteraction {
+     state: SelectionState,
+     last_axis: Option<SelectionAxis>,
++    pub(in crate::input::state) rotation: Option<RotationDrag>,
+     last_polygon_click: Option<PolygonClickState>,
+ }
+ 
+@@ -162,6 +173,10 @@ impl InputState {
+         self.selection_interaction.selected_shape_ids_set()
+     }
+ 
++    pub(crate) fn selection_rotation_active(&self) -> bool {
++        self.selection_interaction.rotation.is_some()
++    }
++
+     pub fn has_selection(&self) -> bool {
+         self.selection_interaction.has_selection()
+     }
+diff --git a/src/input/state/core/selection_actions/delete.rs b/src/input/state/core/selection_actions/delete.rs
+index 10cc47e..acebf7a 100644
+--- a/src/input/state/core/selection_actions/delete.rs
++++ b/src/input/state/core/selection_actions/delete.rs
+@@ -71,11 +71,15 @@ impl InputState {
+         &self,
+         points: &'a [(i32, i32)],
+     ) -> Cow<'a, [(i32, i32)]> {
++        Self::sample_path(points, self.eraser_hit_radius())
++    }
++
++    pub(crate) fn sample_path(points: &[(i32, i32)], radius: f64) -> Cow<'_, [(i32, i32)]> {
+         if points.len() < 2 {
+             return Cow::Borrowed(points);
+         }
+ 
+-        let step = (self.eraser_hit_radius() * 0.9).max(1.0);
++        let step = (radius * 0.9).max(1.0);
+ 
+         // Check if any segment needs densification
+         let needs_sampling = points.windows(2).any(|w| {
+diff --git a/src/input/state/core/selection_actions/handles.rs b/src/input/state/core/selection_actions/handles.rs
+index fe5904e..6140f5b 100644
+--- a/src/input/state/core/selection_actions/handles.rs
++++ b/src/input/state/core/selection_actions/handles.rs
+@@ -43,6 +43,10 @@ impl InputState {
+         x: i32,
+         y: i32,
+     ) -> Option<IdleHandle> {
++        if self.selection_rotation_active() {
++            return None;
++        }
++
+         if let Some(control) = self.hit_spotlight_magnification_track_with(measurer, x, y) {
+             return Some(IdleHandle::SpotlightMagnification(control.shape_id));
+         }
+diff --git a/src/input/state/core/selection_actions/state.rs b/src/input/state/core/selection_actions/state.rs
+index 761634c..13be76d 100644
+--- a/src/input/state/core/selection_actions/state.rs
++++ b/src/input/state/core/selection_actions/state.rs
+@@ -105,11 +105,8 @@ impl InputState {
+             self.properties.mark_needs_refresh();
+         }
+         if let Some(rect) = rect {
+-            if let Some(inflated) = rect.inflated(SELECTION_DAMAGE_PADDING) {
+-                self.dirty_tracker.mark_rect(inflated);
+-            } else {
+-                self.dirty_tracker.mark_rect(rect);
+-            }
++            let padded = rect.inflated(SELECTION_DAMAGE_PADDING).unwrap_or(rect);
++            self.mark_canvas_damage(padded);
+         }
+     }
+ }
+diff --git a/src/input/state/core/selection_actions/translation/mod.rs b/src/input/state/core/selection_actions/translation/mod.rs
+index a6e83d4..58d487c 100644
+--- a/src/input/state/core/selection_actions/translation/mod.rs
++++ b/src/input/state/core/selection_actions/translation/mod.rs
+@@ -43,6 +43,7 @@ impl InputState {
+         }
+ 
+         let ids = self.selected_shape_ids().to_vec();
++        let previous_chrome = self.selection_chrome_damage_with(measurer);
+         let effects = crate::input::state::core::editing::CanvasEdit::preview_current(
+             self.boards.active_frame_mut(),
+             &ids,
+@@ -52,7 +53,12 @@ impl InputState {
+                 true
+             },
+         );
+-        self.apply_edit_effects(measurer, effects)
++        if !self.apply_edit_effects(measurer, effects) {
++            return false;
++        }
++        self.mark_selection_chrome_damage(previous_chrome);
++        self.mark_selection_chrome_dirty_with(measurer);
++        true
+     }
+ 
+     pub(crate) fn translate_selection_with_undo_with(
+@@ -75,6 +81,120 @@ impl InputState {
+         true
+     }
+ 
++    pub(crate) fn begin_rotation_drag(
++        &mut self,
++        measurer: &TextMeasurer,
++        position: (f64, f64),
++    ) -> bool {
++        use crate::draw::Shape;
++        use crate::input::state::core::editing::CanvasEdit;
++        use crate::input::state::core::selection::RotationDrag;
++
++        if !self.modifiers.alt
++            || !self.modifiers.ctrl
++            || self.modifiers.shift
++            || self.modifiers.logo
++            || !matches!(self.state, crate::input::DrawingState::Idle)
++        {
++            return false;
++        }
++        let Some(id) = self.hit_alt_drag_target_with(
++            measurer,
++            position.0.round() as i32,
++            position.1.round() as i32,
++        ) else {
++            return false;
++        };
++        let targets = if self.selected_shape_ids().contains(&id) {
++            self.selected_shape_ids()
++        } else {
++            std::slice::from_ref(&id)
++        };
++        let mut snapshots =
++            CanvasEdit::capture(self.boards.active_frame(), targets).into_snapshots();
++        snapshots.retain(|(_, snapshot)| {
++            matches!(
++                snapshot.shape,
++                Shape::Line { .. }
++                    | Shape::Arrow { .. }
++                    | Shape::Rect { .. }
++                    | Shape::Polygon { .. }
++                    | Shape::Freehand { .. }
++                    | Shape::FreehandPressure { .. }
++                    | Shape::MarkerStroke { .. }
++            )
++        });
++        let ids: Vec<_> = snapshots.iter().map(|(id, _)| *id).collect();
++        let Some(bounds) = self.selection_bounding_box_with(measurer, &ids) else {
++            return false;
++        };
++        let center = (
++            f64::from(bounds.x) + f64::from(bounds.width) / 2.0,
++            f64::from(bounds.y) + f64::from(bounds.height) / 2.0,
++        );
++        self.mark_selection_chrome_dirty_with(measurer);
++        self.selection_interaction.rotation = Some(RotationDrag {
++            snapshots,
++            center,
++            start_angle: rotation_angle(center, position),
++            board: self.boards.active_board_id().to_owned(),
++            page_generation: self.boards.active_page_generation(),
++        });
++        self.needs_redraw = true;
++        true
++    }
++
++    pub(crate) fn update_rotation_drag(
++        &mut self,
++        measurer: &TextMeasurer,
++        position: (f64, f64),
++    ) -> bool {
++        use crate::input::state::core::editing::CanvasEdit;
++
++        let Some(drag) = self.selection_interaction.rotation.as_mut() else {
++            return false;
++        };
++        if self.modifiers.ctrl
++            && self.modifiers.alt
++            && drag.board == self.boards.active_board_id()
++            && drag.page_generation == self.boards.active_page_generation()
++            && let Some(angle) = rotation_angle(drag.center, position)
++        {
++            let radians = angle - *drag.start_angle.get_or_insert(angle);
++            let effects = CanvasEdit::borrow_snapshots(&drag.snapshots).preview(
++                self.boards.active_frame_mut(),
++                measurer,
++                |shape, snapshot| {
++                    let mut rotated = snapshot.shape.clone();
++                    if radians != 0.0 {
++                        rotated.rotate(drag.center, radians);
++                    }
++                    if *shape == rotated {
++                        return false;
++                    }
++                    *shape = rotated;
++                    true
++                },
++            );
++            self.apply_edit_effects(measurer, effects);
++        }
++        true
++    }
++
++    pub(crate) fn finish_rotation_drag(&mut self, measurer: &TextMeasurer) -> bool {
++        let Some(drag) = self.selection_interaction.rotation.take() else {
++            return false;
++        };
++        if drag.board == self.boards.active_board_id()
++            && drag.page_generation == self.boards.active_page_generation()
++        {
++            self.push_translation_undo(measurer, drag.snapshots);
++        }
++        self.clear_selection_with(measurer);
++        self.needs_redraw = true;
++        true
++    }
++
+     pub(crate) fn move_selection_to_horizontal_edge_with(
+         &mut self,
+         measurer: &TextMeasurer,
+@@ -162,3 +282,9 @@ impl InputState {
+         moved
+     }
+ }
++
++fn rotation_angle(center: (f64, f64), position: (f64, f64)) -> Option<f64> {
++    let dx = position.0 - center.0;
++    let dy = position.1 - center.1;
++    (dx.hypot(dy) >= 2.0).then(|| dy.atan2(dx))
++}
+diff --git a/src/input/state/core/session.rs b/src/input/state/core/session.rs
+index f2e15d9..cf15055 100644
+--- a/src/input/state/core/session.rs
++++ b/src/input/state/core/session.rs
+@@ -125,7 +125,8 @@ impl InputState {
+ 
+     /// Returns true while pointer-driven work is in progress and autosave should wait.
+     pub(crate) fn has_active_pointer_interaction(&self) -> bool {
+-        self.keymap.pointer_drag_active()
++        self.selection_rotation_active()
++            || self.keymap.pointer_drag_active()
+             || matches!(
+                 self.state,
+                 DrawingState::Drawing { .. }
 diff --git a/src/input/state/core/tool_controls/settings.rs b/src/input/state/core/tool_controls/settings.rs
 index 13e2878..aab1a72 100644
 --- a/src/input/state/core/tool_controls/settings.rs
@@ -331,8 +1554,142 @@ index 13e2878..aab1a72 100644
          let initial_pressure_sample_changes =
              self.active_initial_pressure_sample_changes(clamped as f32);
          if initial_pressure_sample_changes {
+diff --git a/src/input/state/core/utility/capture_feedback.rs b/src/input/state/core/utility/capture_feedback.rs
+index f58eaa8..590348b 100644
+--- a/src/input/state/core/utility/capture_feedback.rs
++++ b/src/input/state/core/utility/capture_feedback.rs
+@@ -22,6 +22,9 @@ impl InputState {
+         copied_to_clipboard: bool,
+     ) {
+         self.set_last_capture_path(saved_path.map(Path::to_path_buf));
++        if !self.ui_visibility.show_capture_success_feedback {
++            return;
++        }
+ 
+         let message = capture_feedback_message(
+             saved_path,
+@@ -139,6 +142,16 @@ mod tests {
+         assert_eq!(capture_display_name(Path::new("/"), Some(home)), "/");
+     }
+ 
++    #[test]
++    fn quiet_capture_feedback_remembers_the_saved_path_without_a_toast() {
++        let mut state = make_test_input_state();
++        state.ui_visibility.show_capture_success_feedback = false;
++        state.set_capture_feedback(Some(Path::new(SAVED)), true);
++
++        assert!(state.active_toast().is_none());
++        assert_eq!(state.last_capture_path(), Some(Path::new(SAVED)));
++    }
++
+     #[test]
+     fn saved_capture_offers_open_folder_with_its_shortcut_and_copy_path() {
+         let mut state = make_test_input_state();
+diff --git a/src/input/state/core/view.rs b/src/input/state/core/view.rs
+index fb840d8..6a4d650 100644
+--- a/src/input/state/core/view.rs
++++ b/src/input/state/core/view.rs
+@@ -176,8 +176,8 @@ impl ViewState {
+         let (origin_x, origin_y) = self.canvas_origin(board_offset);
+         let min_x = ((f64::from(rect.x) - origin_x) * scale).floor() as i32;
+         let min_y = ((f64::from(rect.y) - origin_y) * scale).floor() as i32;
+-        let max_x = ((f64::from(rect.x + rect.width) - origin_x) * scale).ceil() as i32;
+-        let max_y = ((f64::from(rect.y + rect.height) - origin_y) * scale).ceil() as i32;
++        let max_x = ((f64::from(rect.x) + f64::from(rect.width) - origin_x) * scale).ceil() as i32;
++        let max_y = ((f64::from(rect.y) + f64::from(rect.height) - origin_y) * scale).ceil() as i32;
+         Rect::from_min_max(min_x, min_y, max_x, max_y)
+     }
+ 
+diff --git a/src/input/state/input_hud/label.rs b/src/input/state/input_hud/label.rs
+index 384cae7..8b88955 100644
+--- a/src/input/state/input_hud/label.rs
++++ b/src/input/state/input_hud/label.rs
+@@ -82,6 +82,7 @@ pub(crate) fn key_display_name(key: Key) -> Option<String> {
+         Key::F10 => "F10",
+         Key::F11 => "F11",
+         Key::F12 => "F12",
++        Key::F24 => "F24",
+         Key::Unknown => return None,
+     };
+     Some(keybindings::key_display_name(name).to_string())
+diff --git a/src/input/state/interaction/keyboard.rs b/src/input/state/interaction/keyboard.rs
+index 223ff07..7a4efd8 100644
+--- a/src/input/state/interaction/keyboard.rs
++++ b/src/input/state/interaction/keyboard.rs
+@@ -125,6 +125,21 @@ fn route_key_event_inner(
+         return outcome;
+     }
+ 
++    // OpenTabletDriver sends F24 for the local tablet's fourth express button.
++    // Keep ordinary keyboard tool shortcuts on the configurable action path.
++    if key == Key::F24 {
++        if is_repeat {
++            return RoutingOutcome::Consumed(ConsumedBy::ToolButton);
++        }
++
++        let action = if state.active_tool() == crate::input::Tool::Pen {
++            crate::domain::Action::SelectEraserTool
++        } else {
++            crate::domain::Action::SelectPenTool
++        };
++        return route_action_with_resources(state, resources, action);
++    }
++
+     match match_action_for_key_binding(state, key, is_repeat) {
+         Ok(SequenceMatch::Dispatched(action)) => {
+             return route_action_with_resources(state, resources, action);
+diff --git a/src/input/state/interaction/pointer.rs b/src/input/state/interaction/pointer.rs
+index 88b5d69..ed96908 100644
+--- a/src/input/state/interaction/pointer.rs
++++ b/src/input/state/interaction/pointer.rs
+@@ -3,7 +3,7 @@ use crate::input::state::{InputTextResources, ZoomAnchor};
+ 
+ use super::adapters;
+ use super::event::{PointerMotion, PointerPress, PointerRelease};
+-use super::outcome::{ConsumedBy, NoRouteReason, RoutingOutcome};
++use super::outcome::{ActiveInteractionKind, ConsumedBy, NoRouteReason, RoutingOutcome};
+ use crate::input::MouseButton;
+ use crate::input::state::InputState;
+ use crate::ui::ZoomChipPress;
+@@ -76,6 +76,13 @@ pub(crate) fn route_pointer_press(
+ 
+     adapters::close_properties_panel_before_tool_routing(state);
+ 
++    if event.button() == MouseButton::Left {
++        state.finish_rotation_drag(resources.measurer);
++        if state.begin_rotation_drag(resources.measurer, points.canvas().position()) {
++            return RoutingOutcome::Started(ActiveInteractionKind::MovingSelection);
++        }
++    }
++
+     if let Some(outcome) =
+         adapters::handle_tool_button_press(state, resources.measurer, event.button(), points)
+     {
+@@ -99,6 +106,9 @@ pub(crate) fn route_pointer_motion(
+         return RoutingOutcome::NoRoute(NoRouteReason::InvalidPointerPosition);
+     }
+     adapters::update_pointer_positions(state, points);
++    if state.update_rotation_drag(measurer, points.canvas().position()) {
++        return RoutingOutcome::Continued(ActiveInteractionKind::MovingSelection);
++    }
+     // Chrome hover affordances update on every motion, before any modal
+     // early-return: the setters gate themselves (idle pointer + the same
+     // visibility/eclipse checks a click would pass), so an open overlay or
+@@ -143,6 +153,12 @@ pub(crate) fn route_pointer_release(
+     }
+     adapters::update_pointer_positions(state, points);
+ 
++    if event.button() == MouseButton::Left && state.selection_rotation_active() {
++        state.update_rotation_drag(resources.measurer, points.canvas().position());
++        state.finish_rotation_drag(resources.measurer);
++        return RoutingOutcome::Finished(ActiveInteractionKind::MovingSelection);
++    }
++
+     // The menu has already closed on press. Consume its release before any
+     // newly exposed control can act on it.
+     if event.button() == MouseButton::Left && state.context_menu.take_dismissal_release_pending() {
 diff --git a/src/input/state/mouse/press.rs b/src/input/state/mouse/press.rs
-index 8f47911..66c9537 100644
+index 8f47911..854b07d 100644
 --- a/src/input/state/mouse/press.rs
 +++ b/src/input/state/mouse/press.rs
 @@ -1,5 +1,5 @@
@@ -356,7 +1713,7 @@ index 8f47911..66c9537 100644
          let configured_tool = binding_tool.as_tool();
          if configured_tool.is_some()
              && self.presenter_mode_active()
-@@ -431,6 +438,39 @@ impl InputState {
+@@ -431,6 +438,41 @@ impl InputState {
          );
      }
  
@@ -384,8 +1741,10 @@ index 8f47911..66c9537 100644
 +        self.mark_selection_chrome_dirty_with(measurer);
 +        self.begin_pointer_drag(button, color);
 +        self.needs_redraw = true;
++        let mut grab = SelectionGrab::new(hit_id, x, y);
++        grab.clear_on_drop = self.modifiers.alt;
 +        self.state = DrawingState::MovingSelection {
-+            grab: SelectionGrab::new(hit_id, x, y),
++            grab,
 +            last_x: x,
 +            last_y: y,
 +            snapshots,
@@ -396,22 +1755,24 @@ index 8f47911..66c9537 100644
      fn handle_idle_tool_click_with_measurer(
          &mut self,
          measurer: &TextMeasurer,
-@@ -444,6 +484,14 @@ impl InputState {
+@@ -442,7 +484,15 @@ impl InputState {
+         let (x, y) = (canvas.x(), canvas.y());
+         let selection_click =
              self.modifiers.alt || matches!(tool.press_behavior(), ToolPressBehavior::Selection);
-         let hit_id = self.hit_test_at_with(measurer, x, y);
+-        let hit_id = self.hit_test_at_with(measurer, x, y);
++        let hit_id = if button == MouseButton::Left && self.modifiers.alt {
++            if let Some(hit_id) = self.hit_alt_drag_target_with(measurer, x, y) {
++                self.begin_selection_move_with(measurer, button, color, hit_id, (x, y));
++                return;
++            }
++            None
++        } else {
++            self.hit_test_at_with(measurer, x, y)
++        };
  
-+        if button == MouseButton::Left
-+            && self.modifiers.alt
-+            && let Some(hit_id) = hit_id
-+        {
-+            self.begin_selection_move_with(measurer, button, color, hit_id, (x, y));
-+            return;
-+        }
-+
          // Handles are claimed before tool dispatch, in the order
          // `hit_idle_handle` fixes — the same order the pointer cursor previews,
-         // so what the user sees is what the press does.
-@@ -533,27 +581,7 @@ impl InputState {
+@@ -533,27 +583,7 @@ impl InputState {
  
          if selection_click {
              if let Some(hit_id) = hit_id {
@@ -440,6 +1801,272 @@ index 8f47911..66c9537 100644
                  return;
              }
  
+diff --git a/src/input/state/mouse/release/drawing.rs b/src/input/state/mouse/release/drawing.rs
+index 873f5b4..06bf81d 100644
+--- a/src/input/state/mouse/release/drawing.rs
++++ b/src/input/state/mouse/release/drawing.rs
+@@ -30,6 +30,12 @@ pub(super) fn finish_drawing(
+     state.mark_draw_activity();
+     let drawing_color = state.active_drag_color_or_tool(tool);
+     let drawing_thickness = state.thickness_for_tool(tool);
++    if tool == Tool::Pen && super::scribble::erase(state, measurer, &release) {
++        state.clear_provisional_dirty();
++        state.mark_session_dirty();
++        return;
++    }
++
+     let pressure_preview_exceeds_final_width = pressure_preview_exceeds_final_freehand_width(
+         release.points.len(),
+         &release.point_thicknesses,
+@@ -184,22 +190,32 @@ pub(super) fn finish_drawing(
+ 
+     if let Some((new_id, _snapshot)) = addition {
+         state.invalidate_hit_cache_for_with(measurer, new_id);
+-        if let Some(path_damage) = path_damage {
++        if state.board_view_offset() != (0.0, 0.0) {
++            // A pressure stroke can produce hundreds of overlapping rectangles.
++            // A single stroke footprint keeps that damage within the buffer
++            // tracker's rectangle budget and covers the raw preview as well.
++            state.clear_provisional_dirty();
++            if let Some(bounds) = bounds {
++                state.mark_canvas_damage(bounds);
++            }
++        } else if let Some(path_damage) = path_damage {
+             let provisional_bounds = state.take_provisional_dirty_bounds();
+             for region in path_damage {
+-                state.dirty_tracker.mark_rect(region);
++                state.mark_canvas_damage(region);
+             }
+             // Only present when smoothing moved the path out from under what
+             // the preview drew.
+             for region in raw_preview_damage.into_iter().flatten() {
+-                state.dirty_tracker.mark_rect(region);
++                state.mark_canvas_damage(region);
+             }
+-            if preserve_provisional_cleanup {
+-                state.dirty_tracker.mark_optional_rect(provisional_bounds);
++            if preserve_provisional_cleanup && let Some(bounds) = provisional_bounds {
++                state.mark_canvas_damage(bounds);
+             }
+         } else {
+             state.clear_provisional_dirty();
+-            state.dirty_tracker.mark_optional_rect(bounds);
++            if let Some(bounds) = bounds {
++                state.mark_canvas_damage(bounds);
++            }
+         }
+         state.clear_selection_with(measurer);
+         state.needs_redraw = true;
+diff --git a/src/input/state/mouse/release/mod.rs b/src/input/state/mouse/release/mod.rs
+index 8595da0..a756a54 100644
+--- a/src/input/state/mouse/release/mod.rs
++++ b/src/input/state/mouse/release/mod.rs
+@@ -12,6 +12,7 @@ use super::super::{DrawingState, InputState};
+ 
+ mod drawing;
+ mod panels;
++mod scribble;
+ mod selection;
+ mod text;
+ 
+diff --git a/src/input/state/mouse/release/scribble.rs b/src/input/state/mouse/release/scribble.rs
+new file mode 100644
+index 0000000..3517163
+--- /dev/null
++++ b/src/input/state/mouse/release/scribble.rs
+@@ -0,0 +1,93 @@
++use super::drawing::DrawingRelease;
++use crate::draw::TextMeasurer;
++use crate::input::InputState;
++
++pub(super) fn erase(
++    state: &mut InputState,
++    measurer: &TextMeasurer,
++    stroke: &DrawingRelease,
++) -> bool {
++    let seconds = state.pointer.stroke_seconds();
++    if seconds > 1.6 || stroke.points.len() < 4 || state.boards.active_frame().shapes.is_empty() {
++        return false;
++    }
++
++    let mut path: Vec<_> = stroke
++        .points
++        .iter()
++        .map(|&(x, y)| (x.round() as i32, y.round() as i32))
++        .collect();
++    path.push(stroke.end);
++    if !is_scribble(&path, seconds) {
++        return false;
++    }
++
++    // Use a narrow contact radius independent of the brush eraser size.
++    let samples = InputState::sample_path(&path, 2.0);
++    let ids = state.hit_test_all_for_points_with(measurer, &samples, 2.0);
++    state.delete_shapes_by_ids_with(measurer, &ids)
++}
++
++fn is_scribble(path: &[(i32, i32)], seconds: f64) -> bool {
++    let (mut left, mut top) = path[0];
++    let (mut right, mut bottom) = (left, top);
++    for &(x, y) in path {
++        left = left.min(x);
++        right = right.max(x);
++        top = top.min(y);
++        bottom = bottom.max(y);
++    }
++
++    // Count crossings between opposite outer quarters, ignoring jitter near turns.
++    // A progressing row of letters or a coil should not repeatedly retrace a narrow strip.
++    let width = right.saturating_sub(left);
++    let height = bottom.saturating_sub(top);
++    let span = width.max(height);
++    if span < 28 || f64::from(width.min(height)) > 0.65 * f64::from(span) {
++        return false;
++    }
++
++    let mut side = 0;
++    let mut passes = 0;
++    let mut travel = 0.0;
++    let mut last = None;
++    for &(x, y) in path {
++        let pos = if width >= height { x - left } else { y - top };
++        if let Some(prev) = last {
++            travel += f64::from(pos.abs_diff(prev));
++        }
++        last = Some(pos);
++        let next = if pos <= span / 4 {
++            -1
++        } else if pos >= span - span / 4 {
++            1
++        } else {
++            continue;
++        };
++        if side != 0 && side != next {
++            passes += 1;
++        }
++        side = next;
++    }
++    passes >= 4 && travel >= 3.0 * f64::from(span) && travel >= 180.0 * seconds
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn scribble_requires_fast_repeated_passes() {
++        let path = [(0, 0), (2, 80), (6, 0), (8, 78), (10, 2)];
++        assert!(is_scribble(&path, 0.7));
++        assert!(!is_scribble(&path[..4], 0.5));
++        assert!(!is_scribble(
++            &[(0, 0), (10, 20), (20, 0), (30, 20), (40, 0)],
++            0.3
++        ));
++        assert!(!is_scribble(
++            &[(0, 0), (35, 0), (0, 2), (35, 3), (0, 4)],
++            1.3
++        ));
++    }
++}
+diff --git a/src/input/state/mouse/release/selection.rs b/src/input/state/mouse/release/selection.rs
+index 1f8e719..24530e6 100644
+--- a/src/input/state/mouse/release/selection.rs
++++ b/src/input/state/mouse/release/selection.rs
+@@ -37,9 +37,11 @@ pub(super) fn finish_moving_selection(
+         open_double_clicked_shape(state, measurer, grab.shape_id);
+     }
+ 
+-    // The handles stay hidden while the selection is held, so returning to
+-    // idle shows them again even when nothing moved.
+-    state.mark_selection_chrome_dirty_with(measurer);
++    if moved && release.is_some() && grab.clear_on_drop {
++        state.clear_selection_with(measurer);
++    } else {
++        state.mark_selection_chrome_dirty_with(measurer);
++    }
+     state.needs_redraw = true;
+ }
+ 
+diff --git a/src/input/state/render.rs b/src/input/state/render.rs
+index fd1863a..2fb96c5 100644
+--- a/src/input/state/render.rs
++++ b/src/input/state/render.rs
+@@ -172,13 +172,7 @@ impl InputState {
+                 true
+             }
+             ProvisionalToolStroke::EraserPreview { points, size } => {
+-                let preview_color = Color {
+-                    r: 1.0,
+-                    g: 1.0,
+-                    b: 1.0,
+-                    a: 0.35,
+-                };
+-                render_freehand_borrowed(ctx, points, preview_color, size);
++                render_eraser_preview(ctx, points, size);
+                 true
+             }
+             ProvisionalToolStroke::Shape(shape) => {
+@@ -302,14 +296,8 @@ impl InputState {
+                 if ranges.is_empty() {
+                     return false;
+                 }
+-                let preview_color = Color {
+-                    r: 1.0,
+-                    g: 1.0,
+-                    b: 1.0,
+-                    a: 0.35,
+-                };
+                 for range in ranges {
+-                    render_freehand_borrowed(ctx, &points[range], preview_color, size);
++                    render_eraser_preview(ctx, &points[range], size);
+                 }
+                 true
+             }
+@@ -440,6 +428,22 @@ impl InputState {
+     }
+ }
+ 
++fn render_eraser_preview(ctx: &cairo::Context, points: &[(f64, f64)], size: f64) {
++    let color = Color {
++        r: 1.0,
++        g: 1.0,
++        b: 1.0,
++        a: 0.35,
++    };
++    // A move without a line has no pixels in Cairo. A zero-length round
++    // segment paints the eraser footprint on press, before the first motion.
++    if let [point] = points {
++        render_freehand_borrowed(ctx, &[*point, *point], color, size);
++    } else {
++        render_freehand_borrowed(ctx, points, color, size);
++    }
++}
++
+ fn path_damage_ranges<T: Copy + Into<f64>>(
+     points: &[(T, T)],
+     damage_regions: &[Rect],
+@@ -527,6 +531,21 @@ mod tests {
+ 
+     use super::*;
+ 
++    #[test]
++    fn eraser_preview_paints_on_the_first_sample() {
++        let mut surface = cairo::ImageSurface::create(cairo::Format::ARgb32, 32, 32).unwrap();
++        {
++            let ctx = cairo::Context::new(&surface).unwrap();
++            render_eraser_preview(&ctx, &[(16.0, 16.0)], 12.0);
++        }
++        let stride = surface.stride() as usize;
++        let pixels = surface.data().unwrap();
++        let center = 16 * stride + 16 * 4;
++        let pixel = u32::from_ne_bytes(pixels[center..center + 4].try_into().unwrap());
++        assert!((88..=90).contains(&(pixel >> 24)));
++        assert_eq!(&pixels[..4], &[0; 4]);
++    }
++
+     #[test]
+     fn persistent_preview_dispatch_matches_shape_rendering() {
+         let measurer = TextMeasurer::default();
 diff --git a/src/input/state/tests/basics.rs b/src/input/state/tests/basics.rs
 index dab8114..49adcc6 100644
 --- a/src/input/state/tests/basics.rs
@@ -463,7 +2090,7 @@ index dab8114..49adcc6 100644
  }
  
 diff --git a/src/input/state/tests/drawing.rs b/src/input/state/tests/drawing.rs
-index afcf938..c54210b 100644
+index afcf938..e1c82cf 100644
 --- a/src/input/state/tests/drawing.rs
 +++ b/src/input/state/tests/drawing.rs
 @@ -49,26 +49,35 @@ fn mouse_drag_creates_shapes_for_each_tool() {
@@ -511,7 +2138,48 @@ index afcf938..c54210b 100644
      state.on_mouse_press(MouseButton::Left, 80, 80);
      state.on_mouse_release(MouseButton::Left, 86, 86);
      assert_eq!(state.boards.active_frame().shapes.len(), 5);
-@@ -827,6 +836,41 @@ fn pressure_sample_shrink_dirties_previous_full_provisional_bounds() {
+@@ -764,6 +773,40 @@ fn pressure_preview_release_cleans_wide_preview_when_final_freehand_narrows() {
+     );
+ }
+ 
++#[cfg(feature = "tablet-input")]
++#[test]
++fn panned_pressure_stroke_release_has_bounded_screen_damage() {
++    let mut state = create_test_input_state();
++    state.update_screen_dimensions(800, 600);
++    state.switch_board(crate::input::BOARD_ID_BLACKBOARD);
++    state.boards.active_frame_mut().set_view_offset(-62, 905);
++    state.set_tool_override(Some(Tool::Pen));
++    state.pending_onboarding_usage.first_stroke_done = true;
++    let _ = state.take_dirty_regions();
++    let measurer = TextMeasurer::default();
++
++    state.on_mouse_press(MouseButton::Left, 60, 1005);
++    for x in 61..=360 {
++        let thickness = if x < 180 { 4.0 } else { 10.0 };
++        state.set_pressure_thickness_for_active_tool_with(&measurer, thickness);
++        state.on_mouse_motion(x, 1005);
++    }
++    let _ = state.take_dirty_regions();
++    state.on_mouse_release(MouseButton::Left, 360, 1005);
++
++    assert!(matches!(
++        state.boards.active_frame().shapes[0].shape,
++        Shape::FreehandPressure { .. }
++    ));
++    assert!(state.dirty_tracker.has_only_screen_regions());
++    let damage = state.take_dirty_region_report();
++    assert_eq!(damage.full_reason, None);
++    assert!(damage.regions.len() <= 2);
++    for x in [122, 422] {
++        assert!(damage.regions.iter().any(|rect| rect.contains(x, 100)));
++    }
++}
++
+ #[test]
+ fn append_path_limit_rejection_clears_provisional_damage() {
+     let mut state = create_test_input_state();
+@@ -827,6 +870,41 @@ fn pressure_sample_shrink_dirties_previous_full_provisional_bounds() {
      );
  }
  
@@ -553,16 +2221,51 @@ index afcf938..c54210b 100644
  #[test]
  fn marker_size_increase_updates_accumulated_cleanup_bounds() {
      let mut state = create_test_input_state();
+@@ -1275,3 +1353,34 @@ fn test_rects_intersect(a: Rect, b: Rect) -> bool {
+ 
+     !(a.x >= b_right || a_right <= b.x || a.y >= b_bottom || a_bottom <= b.y)
+ }
++
++#[test]
++fn scribble_erases_crossed_strokes_in_one_undo() {
++    let mut state = create_test_input_state();
++    state.set_tool_override(Some(Tool::Pen));
++    for x in [125, 165, 250] {
++        state.on_mouse_press(MouseButton::Left, x, 80);
++        state.on_mouse_motion(x, 160);
++        state.on_mouse_release(MouseButton::Left, x, 160);
++    }
++    let scribble = |state: &mut InputState| {
++        state.on_mouse_press(MouseButton::Left, 100, 100);
++        for (x, y) in [(190, 105), (100, 110), (190, 115), (100, 120)] {
++            state.on_mouse_motion(x, y);
++        }
++        state.on_mouse_release(MouseButton::Left, 100, 120);
++    };
++    scribble(&mut state);
++    assert_eq!(state.boards.active_frame().shapes.len(), 1);
++    assert_eq!(state.active_tool(), Tool::Pen);
++    let resources = crate::input::state::InputTextResources {
++        measurer: &TextMeasurer::default(),
++        ui_engine: &UiTextEngine::default(),
++    };
++    state.handle_action_with_resources(resources, Action::Undo);
++    assert_eq!(state.boards.active_frame().shapes.len(), 3);
++    state.handle_action_with_resources(resources, Action::Redo);
++    assert_eq!(state.boards.active_frame().shapes.len(), 1);
++    scribble(&mut state);
++    assert_eq!(state.boards.active_frame().shapes.len(), 2);
++}
 diff --git a/src/input/state/tests/selection/damage.rs b/src/input/state/tests/selection/damage.rs
-index dcfc2c5..2bdb45a 100644
+index dcfc2c5..bb94716 100644
 --- a/src/input/state/tests/selection/damage.rs
 +++ b/src/input/state/tests/selection/damage.rs
-@@ -74,6 +74,36 @@ fn click_select_repaints_the_previous_and_the_new_selection_chrome() {
+@@ -74,6 +74,37 @@ fn click_select_repaints_the_previous_and_the_new_selection_chrome() {
      assert_damage_covers(&release_damage, chrome_of(&state, second), "revealed");
  }
  
 +#[test]
-+fn alt_drag_erases_the_previous_outline_and_repaints_it_on_release() {
++fn alt_drag_erases_the_previous_outline_and_clears_selection_on_drop() {
 +    let mut state = damage_state();
 +    let first = add_filled_rect(&mut state, 20, 20);
 +    let second = add_filled_rect(&mut state, 300, 200);
@@ -584,18 +2287,77 @@ index dcfc2c5..2bdb45a 100644
 +        .union(chrome_of(&state, second))
 +        .unwrap();
 +    assert_ne!(moved_chrome, previous_chrome);
++    assert!(!state.has_selection());
 +    assert_damage_covers(
 +        &state.take_dirty_regions(),
 +        moved_chrome,
-+        "revealed selection",
++        "dropped selection",
 +    );
 +}
 +
  #[test]
  fn extending_the_selection_repaints_the_added_member() {
      let mut state = damage_state();
+@@ -221,3 +252,57 @@ fn a_selection_without_chrome_bounds_still_repaints_its_visible_members() {
+         "previous visible member",
+     );
+ }
++
++#[test]
++fn dragging_selection_on_panned_board_damages_old_and_new_screen_positions() {
++    let mut state = damage_state();
++    state.switch_board(crate::input::BOARD_ID_BLACKBOARD);
++    state.boards.active_frame_mut().set_view_offset(-62, 905);
++    let id = add_filled_rect(&mut state, 70, 1100);
++    state.on_key_press(Key::Alt);
++    state.on_mouse_press(MouseButton::Left, 88, 1115);
++    let _ = state.take_dirty_regions();
++    let old = state.screen_rect_for_canvas(chrome_of(&state, id)).unwrap();
++    state.on_mouse_motion(108, 1135);
++    let new = state.screen_rect_for_canvas(chrome_of(&state, id)).unwrap();
++
++    assert_ne!(old, new);
++    let damage = state.take_dirty_region_report();
++    assert_eq!(damage.full_reason, None);
++    assert_damage_covers(&damage.regions, old, "old screen");
++    assert_damage_covers(&damage.regions, new, "new screen");
++}
++
++#[test]
++fn rotation_drag_erases_selection_outlines() {
++    let mut state = damage_state();
++    let measurer = TextMeasurer::default();
++    let first = add_filled_rect(&mut state, 100, 200);
++    let second = add_filled_rect(&mut state, 400, 200);
++    state.set_selection(vec![first, second]);
++    state.on_key_press(Key::Alt);
++    state.on_key_press(Key::Ctrl);
++    let previous = chrome_of(&state, first)
++        .union(chrome_of(&state, second))
++        .expect("previous selection bounds");
++    let _ = state.take_dirty_regions();
++
++    state.on_mouse_press(MouseButton::Left, 420, 220);
++    state.on_mouse_motion(270, 370);
++    let current = chrome_of(&state, first)
++        .union(chrome_of(&state, second))
++        .expect("rotated selection bounds");
++    assert_ne!(current, previous);
++    assert!(state.selection_rotation_active());
++    assert!(
++        state
++            .hit_idle_handle_with(&measurer, current.x, current.y)
++            .is_none()
++    );
++    let damage = state.take_dirty_regions();
++    assert_damage_covers(&damage, previous, "previous selection");
++
++    state.on_mouse_release(MouseButton::Left, 270, 370);
++    assert!(!state.selection_rotation_active());
++    assert!(!state.has_selection());
++}
 diff --git a/src/input/state/tests/selection/double_click.rs b/src/input/state/tests/selection/double_click.rs
-index eed822b..329b0fa 100644
+index eed822b..c7c21bc 100644
 --- a/src/input/state/tests/selection/double_click.rs
 +++ b/src/input/state/tests/selection/double_click.rs
 @@ -1,4 +1,4 @@
@@ -604,12 +2366,12 @@ index eed822b..329b0fa 100644
  use crate::input::tool::ToolPressBehavior;
  use crate::util::Rect;
  
-@@ -117,6 +117,39 @@ fn a_drag_between_clicks_does_not_make_a_double_click() {
+@@ -117,6 +117,68 @@ fn a_drag_between_clicks_does_not_make_a_double_click() {
      assert!(state.is_properties_panel_open());
  }
  
 +#[test]
-+fn held_alt_moves_an_unselected_shape_and_can_move_it_again_from_a_handle() {
++fn held_alt_moves_an_unselected_shape_and_can_grab_it_again_after_drop() {
 +    let mut state = create_test_input_state();
 +    state.update_screen_dimensions(800, 600);
 +    let rect = add_filled_rect(&mut state, 100, 100);
@@ -618,7 +2380,7 @@ index eed822b..329b0fa 100644
 +
 +    state.on_key_press(Key::Alt);
 +    drag(&mut state, (120, 120), (160, 120));
-+    assert_eq!(state.selected_shape_ids(), &[rect]);
++    assert!(!state.has_selection());
 +    let moved = bounds_of(&state, rect);
 +    assert_eq!(moved.x, before.x + 40);
 +
@@ -627,7 +2389,7 @@ index eed822b..329b0fa 100644
 +    assert!(
 +        state
 +            .hit_selection_handle_with(&measurer, corner.0, corner.1)
-+            .is_some()
++            .is_none()
 +    );
 +    assert_eq!(
 +        state.hit_test_at_with(&measurer, corner.0, corner.1),
@@ -641,11 +2403,40 @@ index eed822b..329b0fa 100644
 +    assert_eq!(state.boards.active_frame().undo_stack_len(), history + 2);
 +}
 +
++#[test]
++fn alt_drag_moves_the_selection_from_blank_space_inside_the_box() {
++    let mut state = select_state();
++    let left = add_filled_rect(&mut state, 100, 100);
++    let right = add_filled_rect(&mut state, 260, 100);
++    state.set_selection(vec![left, right]);
++    let left_before = bounds_of(&state, left);
++    let right_before = bounds_of(&state, right);
++    assert_eq!(state.hit_test_at(200, 120), None);
++    assert!(!state.selection_bounds().unwrap().contains(200, 170));
++
++    state.on_key_press(Key::Alt);
++    drag(&mut state, (200, 120), (230, 145));
++    state.on_key_release(Key::Alt);
++
++    let left_after = bounds_of(&state, left);
++    let right_after = bounds_of(&state, right);
++    assert_eq!(
++        (left_after.x, left_after.y),
++        (left_before.x + 30, left_before.y + 25)
++    );
++    assert_eq!(
++        (right_after.x, right_after.y),
++        (right_before.x + 30, right_before.y + 25)
++    );
++    assert!(!state.has_selection());
++    assert_eq!(state.boards.active_frame().undo_stack_len(), 1);
++}
++
  #[test]
  fn alt_double_click_opens_properties_without_drawing() {
      let mut state = create_test_input_state();
 diff --git a/src/input/state/tests/tool_controls.rs b/src/input/state/tests/tool_controls.rs
-index 9eb79cf..382d548 100644
+index 9eb79cf..be444b9 100644
 --- a/src/input/state/tests/tool_controls.rs
 +++ b/src/input/state/tests/tool_controls.rs
 @@ -1954,9 +1954,9 @@ fn save_preset_ignores_temporary_drag_modifier_tools() {
@@ -660,6 +2451,88 @@ index 9eb79cf..382d548 100644
      ] {
          for key in &modifiers {
              state.on_key_press(*key);
+@@ -2267,6 +2267,26 @@ fn nudge_thickness_for_active_tool_clamps_eraser_size() {
+     assert_eq!(state.style.eraser_size, 1.0);
+ }
+ 
++#[test]
++fn tablet_shortcut_toggles_while_keyboard_d_selects_eraser() {
++    let mut state = create_test_input_state();
++    state.set_tool_override(Some(Tool::Arrow));
++    let shortcut = crate::input::Key::F24;
++
++    for expected in [Tool::Pen, Tool::Eraser, Tool::Pen] {
++        state.on_key_press(shortcut);
++        state.on_key_release(shortcut);
++        assert_eq!(state.active_tool(), expected);
++    }
++
++    let keyboard = crate::input::Key::Char('d');
++    for _ in 0..2 {
++        state.on_key_press(keyboard);
++        state.on_key_release(keyboard);
++        assert_eq!(state.active_tool(), Tool::Eraser);
++    }
++}
++
+ #[test]
+ fn toggle_eraser_mode_round_trips_between_brush_and_stroke() {
+     let mut state = create_test_input_state();
+diff --git a/src/input/state/tests/transform.rs b/src/input/state/tests/transform.rs
+index a84b142..c4730fb 100644
+--- a/src/input/state/tests/transform.rs
++++ b/src/input/state/tests/transform.rs
+@@ -3,6 +3,50 @@ use crate::draw::{ArrowStyle, TextMeasurer};
+ use crate::input::{BOARD_ID_BLACKBOARD, BOARD_ID_TRANSPARENT};
+ use crate::ui_text::UiTextEngine;
+ 
++#[test]
++fn rotation_drag_requires_ctrl_alt_and_tracks_a_full_circle() {
++    let mut state = create_test_input_state();
++    let original = Shape::Line {
++        x1: 100,
++        y1: 100,
++        x2: 160,
++        y2: 100,
++        color: state.style.current_color,
++        thick: state.style.current_thickness,
++    };
++    let id = state.boards.active_frame_mut().add_shape(original.clone());
++    state.on_key_press(crate::input::Key::Alt);
++    state.on_mouse_motion(160, 100);
++    assert!(!state.selection_rotation_active());
++    state.on_key_press(crate::input::Key::Ctrl);
++    state.on_mouse_press(MouseButton::Left, 160, 100);
++    assert!(state.selection_rotation_active());
++    for (x, y) in [(130, 130), (100, 100), (130, 70), (160, 100)] {
++        state.on_mouse_motion(x, y);
++    }
++    assert_eq!(
++        state.boards.active_frame().shape(id).unwrap().shape,
++        original
++    );
++    state.on_mouse_motion(130, 130);
++    state.on_mouse_release(MouseButton::Left, 130, 130);
++    assert!(!state.selection_rotation_active());
++    assert!(!state.has_selection());
++    let frame = state.boards.active_frame_mut();
++    assert!(matches!(
++        frame.shape(id).unwrap().shape,
++        Shape::Line {
++            x1: 130,
++            y1: 70,
++            x2: 130,
++            y2: 130,
++            ..
++        }
++    ));
++    frame.undo_last().expect("rotation has one undo entry");
++    assert_eq!(frame.shape(id).unwrap().shape, original);
++}
++
+ #[test]
+ fn translate_selection_with_undo_moves_shape() {
+     let route_measurer = TextMeasurer::default();
 diff --git a/src/input/tool/drawing.rs b/src/input/tool/drawing.rs
 index 89c9a52..5032170 100644
 --- a/src/input/tool/drawing.rs

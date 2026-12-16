@@ -2,20 +2,14 @@
   "toggles": {
     "communication": {
       "discord": {
-        "enable": false
-      },
-      "equibop": {
         "enable": true,
         "match": [
           {
-            "class": "equibop"
-          },
-          {
-            "class": "Equibop"
+            "class": "com.discord.libdiscord"
           }
         ],
         "command": [
-          "equibop"
+          "/home/sahil/.local/bin/sunbird"
         ],
         "move": true
       }

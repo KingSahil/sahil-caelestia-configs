@@ -1,6 +1,7 @@
 # Wayscriber configuration: zero-UI PowerToys-style screen draw with Gaomon tablet pressure support.
 
 [ui]
+show_capture_success_feedback = false
 reduced_motion = "off"
 show_status_bar = false
 show_toolbar_hint = false
@@ -31,6 +32,7 @@ show_board_badge = false
 show_pan_badge = false
 
 [drawing]
+shape_recognition_feedback = false
 default_eraser_mode = "stroke"
 
 [session]
@@ -59,3 +61,6 @@ fade_ms = 500
 [keybindings]
 undo = ["Ctrl+Z", "MouseBack"]
 redo = ["Ctrl+Shift+Z", "Ctrl+Y", "MouseForward"]
+
+[performance]
+buffer_count = 4

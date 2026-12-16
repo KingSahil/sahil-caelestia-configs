@@ -1,0 +1,12 @@
+[Unit]
+Description=Switch the Gaomon pen shortcut with the WayScriber overlay
+After=opentabletdriver.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.config/wayscriber/gaomon-overlay-binding.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

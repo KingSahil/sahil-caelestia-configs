@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""Keep Hyprland's software cursor out of Caelestia's frozen frame."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, timeout=2).strip()
+
+
+def picker_visible():
+    layers = json.loads(run("hyprctl", "layers", "-j"))
+    return any(layer.get("namespace") == "caelestia-area-picker"
+               for m in layers.values() for group in m["levels"].values()
+               for layer in group)
+
+
+def configure(settings):
+    if settings:
+        result = run("hyprctl", "dispatch", "function() hl.config({" + ",".join(settings) + "}) end")
+        if result != "ok":
+            raise RuntimeError(result)
+
+
+def capture(open_picker):
+    if picker_visible():
+        return
+    hide, restore = [], []
+    if not json.loads(run("hyprctl", "getoption", "cursor:invisible", "-j"))["bool"]:
+        hide.append("cursor={invisible=true}")
+        restore.append("cursor={invisible=false}")
+    plugins = json.loads(run("hyprctl", "plugin", "list", "-j"))
+    if any(p["name"] == "dynamic-cursors" for p in plugins) and json.loads(
+        run("hyprctl", "getoption", "plugin:dynamic-cursors:enabled", "-j")
+    )["bool"]:
+        hide.append("plugin={dynamic_cursors={enabled=false}}")
+        restore.append("plugin={dynamic_cursors={enabled=true}}")
+    try:
+        configure(hide)
+        time.sleep(0.04)
+        open_picker()
+        deadline = time.monotonic() + 0.8
+        while time.monotonic() < deadline and not picker_visible():
+            time.sleep(0.015)
+        time.sleep(0.09)
+    finally:
+        configure(restore)
+
+
+if __name__ == "__main__":
+    with (Path(os.environ["XDG_RUNTIME_DIR"]) / "caelestia-freeze.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit(0)
+        capture(lambda: run("qs", "-c", "caelestia", "ipc", "call", "picker", "openFreeze"))

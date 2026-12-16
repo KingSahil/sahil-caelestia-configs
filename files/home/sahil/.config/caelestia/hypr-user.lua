@@ -28,7 +28,7 @@ hl.bind("SUPER + Z", function()
     if not was_visible then
         hl.dispatch(hl.dsp.focus({ workspace = target }))
         if not found then
-            hl.dispatch(hl.dsp.exec_cmd("zapfast", { workspace = target }))
+            hl.dispatch(hl.dsp.exec_cmd("/home/sahil/.local/bin/zapfast", { workspace = target }))
         end
     end
 end)
@@ -105,14 +105,6 @@ hl.on("hyprland.start", function()
 end)
 
 
--- Equibop can start directly in the tray without mapping a window.
-hl.on("hyprland.start", function()
-    hl.exec_cmd([[
-        pgrep -u "$(id -u)" -f '^[^ ]*/electron[0-9]* ([-][^ ]* )*/usr/lib/equibop/app[.]asar( |$)' >/dev/null ||
-            exec equibop --start-minimized
-    ]])
-end)
-
 -- Show or hide windows that session restore parked as minimized.
 hl.bind("SUPER + ALT + M", hl.dsp.workspace.toggle_special("minimized"))
 
@@ -186,3 +178,20 @@ hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("/home/sahil/.local/bin/wayscriber --
 
 -- Toggle power hub / session menu with Alt + F4.
 hl.bind("ALT + F4", hl.dsp.exec_cmd("caelestia shell drawers toggle session"), { description = "Toggle power hub / session menu" })
+
+
+-- Dismiss the visible drawing overlay before closing a focused window.
+hl.unbind("SUPER + Q")
+hl.bind("SUPER + Q", function()
+    for _, layer in pairs(hl.get_layers()) do
+        if layer.mapped and layer.namespace == "wayscriber" then
+            hl.exec_cmd("/home/sahil/.local/bin/wayscriber --daemon-toggle")
+            return
+        end
+    end
+    hl.dispatch(hl.dsp.window.close())
+end, { description = "Dismiss WayScriber or close the focused window" })
+
+-- Dynamic cursors can be composited into a frozen screenshot before selection.
+hl.unbind("SUPER + SHIFT + S")
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("/home/sahil/.local/bin/caelestia-freeze-clean"), { description = "Freeze Caelestia screenshot without cursor" })

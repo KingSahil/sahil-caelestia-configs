@@ -39,12 +39,15 @@ MouseArea {
         if (!mon)
             return [];
 
+        // The bundled Hypr service uses workspace IDs. Newer Caelestia uses addresses.
         const special = mon.lastIpcObject?.specialWorkspace;
-        const wsId = special?.name ? special.id : mon.activeWorkspace?.id;
-        if (wsId === undefined)
+        const workspace = typeof Hypr.specialWorkspaceFor === "function"
+            ? (Hypr.specialWorkspaceFor(mon)?.address ?? mon.activeWorkspace?.address)
+            : (special?.name ? special.id : mon.activeWorkspace?.id);
+        if (workspace === undefined || workspace === null)
             return [];
 
-        return Hypr.toplevelsForWs(wsId).sort((a, b) => {
+        return Hypr.toplevelsForWs(workspace).sort((a, b) => {
             // Pinned first, then fullscreen, then floating, then any other
             const ac = a?.lastIpcObject;
             const bc = b?.lastIpcObject;
@@ -87,6 +90,9 @@ MouseArea {
                 Quickshell.execDetached(["sh", "-c", "wl-copy --type image/png < " + path]);
                 Quickshell.execDetached(["notify-send", "-a", "caelestia-cli", "-i", path, Tr.tr("Screenshot taken"), Tr.tr("Screenshot copied to clipboard")]);
             } else {
+                // Wait until the annotated frame is saved. Escape bypasses this callback.
+                if (root.loader.freeze && path)
+                    Quickshell.execDetached(["/usr/bin/python3", "/home/sahil/.config/wayscriber/hide-after-screenshot.py"]);
                 Quickshell.execDetached(["swappy", "-f", path]);
             }
             closeAnim.start();
@@ -221,6 +227,7 @@ MouseArea {
 
         sourceComponent: ScreencopyView {
             captureSource: root.screen
+            paintCursor: false
 
             onHasContentChanged: {
                 if (hasContent && !root.loader.freeze) {
